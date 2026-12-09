@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>银铃药盾——用药安全助手</title>
+<style>
+/* ============================================================
+   基础样式：用 rem 布局，切换 html 字号即可整体缩放老人版
+   ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ============================================================
+   页面背景：米黄基底 + 中心淡橙光晕（温暖、柔和、适老化）
+   基底和光晕铺在 html 上（fixed 固定，滚动时光晕位置不变），
+   角落柔圆装饰用 body 伪元素高斯模糊实现，位于内容下层。
+   ============================================================ */
+html {
+  font-size: 16px;               /* 子女版基准字号 */
+  /* 最底层米黄基底 */
+  background-color: #FDF6E3;
+  /* 中心向外扩散的淡橙光晕 + 底部更淡的暖色补光，边缘自然回到米黄色 */
+  background-image:
+    radial-gradient(ellipse 85% 60% at 50% 26%, rgba(255, 165, 0, 0.10), rgba(255, 165, 0, 0) 70%),
+    radial-gradient(ellipse 65% 45% at 50% 100%, rgba(255, 190, 110, 0.07), rgba(255, 190, 110, 0) 75%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html.elderly { font-size: 20px; }      /* 老人版基准字号 ≥20px */
+
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  background: transparent;              /* 透出 html 的米黄基底与光晕 */
+  color: #3D2B1F;
+  font-size: 1rem;
+  line-height: 1.6;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* 角落极淡橙色圆形装饰：模糊、不拦截点击、固定在内容最下层 */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(80px);
+}
+body::before {                            /* 左上角淡橙圆 */
+  width: 340px; height: 340px;
+  left: -120px; top: -110px;
+  background: rgba(255, 165, 0, 0.12);
+}
+body::after {                             /* 右下角暖黄圆 */
+  width: 420px; height: 420px;
+  right: -150px; bottom: -140px;
+  background: rgba(255, 180, 90, 0.10);
+}
+
+/* ============ 顶部栏 ============ */
+.topbar {
+  background: linear-gradient(135deg, #F2994A 0%, #E8842C 100%);
+  color: #fff;
+  padding: 1rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  box-shadow: 0 3px 10px rgba(232,132,44,.3);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.topbar h1 { font-size: 1.5rem; flex: 1; letter-spacing: 1px; }
+.role-tag {
+  font-size: .85rem;
+  background: rgba(255,255,255,.25);
+  padding: .2rem .7rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.btn-back {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(255,255,255,.22);
+  border: 2px solid rgba(255,255,255,.6);
+  border-radius: .6rem;
+  padding: .45rem .9rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-back:hover { background: rgba(255,255,255,.35); }
+
+main { max-width: 800px; margin: 0 auto; padding: 1.2rem 1rem 4rem; }
+
+/* ============ 视图切换 ============ */
+.view { display: none; }
+.view.active { display: block; animation: fadeIn .2s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ============ 第一层：说明页 ============ */
+.intro-wrap { max-width: 620px; margin: 0 auto; padding: 2.5rem 1rem 1rem; text-align: center; }
+.intro-logo { font-size: 4.2rem; line-height: 1; }
+.intro-title { font-size: 2.6rem; color: #D96F1A; margin: .7rem 0 .35rem; letter-spacing: 2px; }
+.intro-sub { font-size: 1.15rem; color: #9A7B5A; margin-bottom: 1.8rem; }
+.intro-desc {
+  background: #fff; border: 2px solid #FFE3C7; border-radius: 1rem;
+  padding: 1.3rem 1.4rem; margin-bottom: 1.8rem;
+  text-align: left; font-size: 1.02rem; line-height: 1.95; color: #5A3A1A;
+  box-shadow: 0 2px 8px rgba(180,120,60,.1);
+}
+html.elderly .intro-desc { font-size: 1.12rem; }
+.btn-start {
+  font-size: 1.35rem; font-weight: bold; font-family: inherit;
+  padding: 1rem 4rem; min-height: 64px; border-radius: 999px;
+  background: linear-gradient(135deg, #F2994A 0%, #E8842C 100%);
+  color: #fff; border: none; cursor: pointer;
+  box-shadow: 0 6px 0 #C96A14;
+}
+.btn-start:active { transform: scale(.97); box-shadow: 0 2px 0 #C96A14; }
+/* 说明页次要按钮：一键演示 */
+.btn-demo {
+  font-size: 1.05rem; font-weight: bold; font-family: inherit;
+  padding: .8rem 2.2rem; min-height: 52px; border-radius: 999px;
+  background: #fff; color: #D96F1A; border: 3px solid #E8842C; cursor: pointer;
+}
+.btn-demo:active { transform: scale(.97); }
+.intro-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+/* ============ 说明页对比表格 ============ */
+.compare-wrap { max-width: 680px; margin: 0 auto 2.2rem; padding: 0 1rem; }
+.compare-table {
+  width: 100%; border-collapse: collapse; background: #fff;
+  border: 2px solid #FFE3C7; border-radius: 1rem; overflow: hidden;
+  font-size: .95rem; box-shadow: 0 2px 8px rgba(180,120,60,.1);
+}
+.compare-table caption {
+  font-size: 1.15rem; font-weight: bold; color: #D96F1A;
+  padding: .9rem 0 .7rem; caption-side: top;
+}
+.compare-table th, .compare-table td {
+  padding: .75rem .8rem; border-bottom: 1px solid #FFE3C7;
+  text-align: left; line-height: 1.5;
+}
+.compare-table thead th {
+  background: #FFF1E3; color: #B85E0E; font-size: 1rem; text-align: center;
+}
+.compare-table thead th:first-child { text-align: left; }
+.compare-table tbody tr:last-child td { border-bottom: none; }
+.compare-table td:first-child { font-weight: bold; color: #5A3A1A; white-space: nowrap; }
+.compare-table td:nth-child(2) { color: #9A7B5A; }
+.compare-table .better { color: #2E6B2E; font-weight: bold; }
+
+/* ============ 一键演示状态栏 ============ */
+#demoBar {
+  display: none; position: sticky; top: 58px; z-index: 40;
+  background: #3D2B1F; color: #fff;
+  padding: .55rem 1rem; font-size: .95rem;
+  align-items: center; gap: .8rem;
+}
+#demoBar.show { display: flex; }
+#demoBar .demo-label {
+  background: #E8842C; color: #fff; font-weight: bold; font-size: .8rem;
+  border-radius: 999px; padding: .15rem .7rem; white-space: nowrap;
+}
+#demoBar .demo-text { flex: 1; }
+#demoBar .btn-stop {
+  background: #C0392B; color: #fff; border: none; border-radius: .5rem;
+  font-size: .85rem; font-weight: bold; padding: .35rem .9rem;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
+}
+
+/* ============ 长辈版主界面：今日进度环（SVG） ============ */
+.ring-wrap {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column; align-items: center;
+  background: #fff; border: 3px solid #FFE3C7; border-radius: 1.2rem;
+  padding: 1.2rem 1rem 1rem; margin-bottom: .2rem;
+}
+.ring-svg { width: 132px; height: 132px; }
+.ring-bg { fill: none; stroke: #FFEBD6; stroke-width: 12; }
+.ring-fg {
+  fill: none; stroke: #FF8C00; stroke-width: 12; stroke-linecap: round;
+  transition: stroke-dashoffset .5s ease, stroke .4s ease;
+}
+.ring-center {
+  position: relative; margin-top: -106px; height: 106px;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.ring-num { font-size: 1.6rem; font-weight: bold; color: #B85E0E; }
+.ring-num.all { color: #2E6B2E; }
+.ring-caption { font-size: 1.1rem; color: #9A7B5A; margin-top: .4rem; }
+
+/* ============ 一键演示引导大鼠标 ============ */
+#demoCursor {
+  display: none; position: fixed; z-index: 300;
+  width: 46px; height: 46px; pointer-events: none;
+  /* 指针尖端对准目标中心，故左/上偏移约半个指针 */
+  margin-left: -8px; margin-top: -4px;
+  transition: left .55s cubic-bezier(.25,.8,.25,1), top .55s cubic-bezier(.25,.8,.25,1);
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.35));
+}
+#demoCursor.show { display: block; }
+#demoCursor svg { width: 100%; height: 100%; }
+#demoCursor.tapping svg { animation: cursorTap .35s ease; }
+@keyframes cursorTap {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(.8); }
+}
+/* 鼠标点击时的涟漪圈 */
+#demoCursor .cursor-ripple {
+  position: absolute; left: 6px; top: 6px; width: 30px; height: 30px;
+  border: 3px solid #E8842C; border-radius: 50%; opacity: 0;
+}
+#demoCursor.tapping .cursor-ripple { animation: cursorRipple .45s ease-out; }
+@keyframes cursorRipple {
+  0% { opacity: .9; transform: scale(.4); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+/* 右上角"切换角色"固定按钮（主界面显示） */
+.btn-switch {
+  font-size: .95rem; font-weight: bold; font-family: inherit;
+  color: #D96F1A; background: #fff; border: none; border-radius: .6rem;
+  padding: .5rem .9rem; cursor: pointer; white-space: nowrap;
+}
+.btn-switch:hover { background: #FFF1E3; }
+html.elderly .btn-switch { font-size: 1.05rem; min-height: 48px; padding: .5rem 1rem; }
+
+/* ============ 角色选择页 ============ */
+.role-hero { text-align: center; padding: 2rem 1rem 1.6rem; }
+.role-hero h2 { font-size: 1.9rem; color: #D96F1A; }
+.role-hero p { font-size: 1.2rem; color: #9A7B5A; margin-top: .5rem; }
+.role-cards { display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap; padding: 0 1rem; }
+.role-card {
+  flex: 1; min-width: 240px; max-width: 320px;
+  background: #fff; border: 3px solid #F2C89B; border-radius: 1.2rem;
+  padding: 2.2rem 1.4rem; text-align: center; cursor: pointer;
+  transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.role-card:hover { transform: translateY(-4px); border-color: #E8842C; box-shadow: 0 8px 20px rgba(232,132,44,.25); }
+.role-card .icon { font-size: 3.4rem; }
+.role-card h3 { font-size: 1.5rem; color: #B85E0E; margin: .8rem 0 .4rem; }
+.role-card p { font-size: .95rem; color: #9A7B5A; }
+
+/* ============ 主界面卡片网格 ============ */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem;
+}
+html.elderly .card-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1.2rem; }
+.nav-card {
+  background: #fff; border: 3px solid #FFE3C7; border-radius: 1.1rem;
+  padding: 1.6rem 1rem; text-align: center; cursor: pointer;
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.nav-card:hover { transform: translateY(-3px); border-color: #F2994A; box-shadow: 0 6px 16px rgba(232,132,44,.2); }
+.nav-card .icon { font-size: 2.4rem; }
+html.elderly .nav-card .icon { font-size: 3rem; }
+.nav-card h3 { font-size: 1.15rem; color: #B85E0E; margin-top: .6rem; }
+html.elderly .nav-card h3 { font-size: 1.4rem; }
+.nav-card p { font-size: .82rem; color: #9A7B5A; margin-top: .25rem; }
+html.elderly .nav-card p { font-size: .95rem; }
+
+/* 老人版超大按钮："我今天吃药了吗" */
+.big-today-btn {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #F2994A 0%, #E8842C 100%);
+  color: #fff; border: none; border-radius: 1.2rem;
+  padding: 1.8rem 1rem; text-align: center; cursor: pointer;
+  font-size: 1.8rem; font-weight: bold; font-family: inherit;
+  box-shadow: 0 6px 0 #C96A14; min-height: 90px;
+  /* 持续柔和弹跳 + 呼吸光晕，提醒老人点击 */
+  animation: bigBtnBounce 1.6s ease-in-out infinite;
+}
+@keyframes bigBtnBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 6px 0 #C96A14, 0 0 0 0 rgba(255,140,0,.40);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.02);
+    box-shadow: 0 10px 0 #C96A14, 0 0 22px 6px rgba(255,140,0,.30);
+  }
+}
+.big-today-btn:active {
+  animation: none;
+  transform: scale(.98);
+  box-shadow: 0 2px 0 #C96A14;
+}
+.big-today-btn .sub { display: block; font-size: 1rem; font-weight: normal; margin-top: .4rem; opacity: .95; }
+
+/* ============ 面板区块 ============ */
+.panel {
+  background: #fff; border: 2px solid #FFE3C7; border-radius: 1rem;
+  padding: 1.2rem; margin-bottom: 1.2rem;
+  box-shadow: 0 2px 8px rgba(180,120,60,.1);
+}
+.panel h2 { font-size: 1.3rem; color: #D96F1A; margin-bottom: .9rem; padding-bottom: .5rem; border-bottom: 2px solid #FFE3C7; }
+
+/* ============ 表单 ============ */
+.form-row { margin-bottom: 1rem; }
+.form-row > label { display: block; font-weight: bold; margin-bottom: .4rem; color: #5A3A1A; }
+.form-row input[type="text"], .form-row input[type="time"], .form-row select {
+  width: 100%; font-size: 1rem; padding: .7rem .8rem;
+  border: 2px solid #F2C89B; border-radius: .6rem;
+  background: #FFFCF8; color: #3D2B1F; outline: none; font-family: inherit;
+}
+.form-row input:focus, .form-row select:focus { border-color: #F2994A; background: #fff; }
+
+.time-options { display: flex; gap: .7rem; flex-wrap: wrap; }
+.time-options label {
+  display: flex; align-items: center; gap: .4rem;
+  background: #FFF1E3; border: 2px solid #F2C89B; border-radius: .6rem;
+  padding: .45rem .9rem; cursor: pointer; font-size: 1rem;
+}
+.time-options input[type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: #E8842C; cursor: pointer; }
+
+/* ============ 按钮 ============ */
+.btn {
+  display: inline-block; font-size: 1.05rem; font-weight: bold;
+  padding: .75rem 1.4rem; border: none; border-radius: .7rem;
+  cursor: pointer; text-align: center; transition: transform .1s, filter .1s;
+  font-family: inherit;
+}
+html.elderly .btn { min-height: 56px; font-size: 1.15rem; padding: .8rem 1.6rem; }
+.btn:active { transform: scale(.97); }
+.btn-primary { background: #E8842C; color: #fff; box-shadow: 0 4px 0 #C96A14; }
+.btn-green { background: #5FA860; color: #fff; box-shadow: 0 4px 0 #478545; }
+.btn-blue { background: #5B8DD9; color: #fff; box-shadow: 0 4px 0 #3F6BB0; }
+.btn-gray { background: #8A7B6D; color: #fff; box-shadow: 0 4px 0 #66594D; }
+.btn-red { background: #C0392B; color: #fff; box-shadow: 0 4px 0 #96281B; }
+.btn-block { width: 100%; }
+.btn-row { display: flex; gap: .8rem; flex-wrap: wrap; }
+.btn-row .btn { flex: 1; min-width: 140px; }
+
+.btn-small {
+  font-size: .9rem; font-weight: bold; padding: .45rem .85rem;
+  border-radius: .5rem; cursor: pointer; border: 2px solid; background: #fff;
+  font-family: inherit; white-space: nowrap;
+}
+.btn-edit { color: #3F6BB0; border-color: #3F6BB0; }
+.btn-edit:hover { background: #EAF1FB; }
+.btn-del { color: #C0392B; border-color: #C0392B; }
+.btn-del:hover { background: #FDECEA; }
+
+/* ============ 药品/提醒列表 ============ */
+.list-item {
+  background: #FFFCF8; border: 2px solid #F2C89B; border-radius: .8rem;
+  padding: .9rem 1rem; margin-bottom: .8rem;
+  display: flex; justify-content: space-between; align-items: center; gap: .8rem;
+}
+.list-item .info { flex: 1; min-width: 0; }
+.list-item .title { font-size: 1.1rem; font-weight: bold; color: #B85E0E; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.list-item .detail { font-size: .9rem; color: #6B4A2A; margin-top: .2rem; }
+.list-item .actions { display: flex; gap: .5rem; }
+.list-item img.thumb { width: 3rem; height: 3rem; object-fit: cover; border-radius: .5rem; border: 2px solid #F2C89B; }
+
+.cat-tag {
+  font-size: .75rem; font-weight: normal; background: #FFF1E3; color: #B85E0E;
+  border: 1px solid #F2C89B; border-radius: 999px; padding: .1rem .55rem;
+}
+
+.empty-tip {
+  text-align: center; color: #9A7B5A; padding: 1.6rem 1rem;
+  background: #FFFCF8; border: 2px dashed #F2C89B; border-radius: .8rem;
+}
+
+/* ============ 弹窗 ============ */
+.modal-mask {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: rgba(0,0,0,.55); justify-content: center; align-items: center; padding: 1rem;
+}
+.modal-mask.show { display: flex; }
+.modal-box {
+  background: #fff; border-radius: 1.1rem; padding: 1.6rem 1.4rem;
+  max-width: 560px; width: 100%; max-height: 86vh; overflow-y: auto;
+  animation: pop .18s ease-out;
+}
+.modal-box.fullscreen { max-width: 760px; max-height: 92vh; }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-box h3 { font-size: 1.4rem; text-align: center; margin-bottom: 1rem; color: #D96F1A; }
+.modal-box.alert h3 { color: #D32F2F; }
+.modal-box.alert { border: 4px solid #D32F2F; }
+
+/* ============ 标签页（添加药品三种方式） ============ */
+.tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.tab {
+  flex: 1; text-align: center; padding: .65rem .4rem; cursor: pointer;
+  border: 2px solid #F2C89B; border-radius: .6rem; background: #FFFCF8;
+  font-weight: bold; font-size: .95rem; color: #9A7B5A;
+}
+.tab.active { background: #E8842C; border-color: #E8842C; color: #fff; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.img-preview { margin: .6rem 0; text-align: center; }
+.img-preview img { max-width: 100%; max-height: 180px; border-radius: .6rem; border: 2px solid #F2C89B; }
+.mic-btn { width: 100%; }
+.mic-status { text-align: center; font-size: .9rem; color: #9A7B5A; margin-top: .5rem; min-height: 1.4em; }
+
+/* ============ 常用药品快选 + 搜索联想 ============ */
+.autocomplete-wrap { position: relative; }
+.suggest-list {
+  display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 120;
+  background: #fff; border: 2px solid #F2994A; border-radius: .6rem;
+  max-height: 240px; overflow-y: auto; box-shadow: 0 6px 16px rgba(0,0,0,.15);
+}
+.suggest-list.show { display: block; }
+.suggest-item {
+  padding: .65rem .9rem; cursor: pointer; font-size: 1rem;
+  border-bottom: 1px solid #FFE3C7; display: flex; justify-content: space-between; gap: .5rem;
+}
+.suggest-item:last-child { border-bottom: none; }
+.suggest-item:hover, .suggest-item:active { background: #FFF1E3; }
+.suggest-item .cat { font-size: .8rem; color: #9A7B5A; white-space: nowrap; }
+
+/* ============ 检查结果：三级风险 ============ */
+.risk-card { border-radius: .8rem; padding: 1rem 1.1rem; margin-bottom: .8rem; font-size: 1.05rem; font-weight: bold; line-height: 1.6; border: 3px solid; }
+.lv-high { background: #FDECEA; border-color: #D32F2F; color: #8B1A1A; }
+.lv-mid  { background: #FFF3E0; border-color: #E8842C; color: #8A4A08; }
+.lv-low  { background: #FFF9E0; border-color: #C9A227; color: #7A6410; }
+.level-tag {
+  display: inline-block; font-size: .8rem; border-radius: 999px; padding: .1rem .6rem;
+  margin-right: .4rem; color: #fff; vertical-align: middle;
+}
+.lv-high .level-tag { background: #D32F2F; }
+.lv-mid .level-tag { background: #E8842C; }
+.lv-low .level-tag { background: #C9A227; }
+.check-time { text-align: center; color: #9A7B5A; font-size: .9rem; margin-top: .8rem; }
+
+.safe-card {
+  background: #EAF6EA; border: 3px solid #5FA860; border-radius: .8rem;
+  padding: 1.2rem; text-align: center;
+  font-size: 1.15rem; color: #2E6B2E; font-weight: bold;
+}
+
+/* ============ 用药问答结构化回答 ============ */
+.qa-block {
+  background: #FFFCF8; border: 2px solid #F2C89B; border-radius: .8rem;
+  padding: 1rem 1.1rem; margin-bottom: .9rem; text-align: left;
+}
+.qa-block .qa-title { font-weight: bold; color: #B85E0E; margin-bottom: .4rem; font-size: 1.05rem; }
+.qa-block .qa-risk { color: #8B1A1A; line-height: 1.7; margin-bottom: .4rem; }
+.qa-block .qa-advice { color: #2E6B2E; line-height: 1.7; margin-bottom: .4rem; }
+.qa-block .qa-src { color: #9A7B5A; font-size: .82rem; }
+
+/* ============ 提醒弹窗文字 ============ */
+.remind-text { font-size: 1.4rem; font-weight: bold; text-align: center; margin: 1rem 0 1.2rem; line-height: 1.7; }
+
+/* ============ 就医清单 ============ */
+.checklist-date { text-align: center; color: #9A7B5A; margin-bottom: 1rem; font-size: 1rem; }
+.checklist-item { font-size: 1.15rem; padding: .9rem .6rem; border-bottom: 2px solid #FFE3C7; line-height: 1.8; }
+html.elderly .checklist-item { font-size: 1.3rem; }
+.checklist-item strong { color: #B85E0E; font-size: 1.25em; }
+
+/* ============ 老人状态（柱状图） ============ */
+.bar-chart { display: flex; align-items: flex-end; gap: .6rem; height: 150px; padding: .5rem 0 0; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; height: 100%; justify-content: flex-end; }
+.bar { width: 100%; max-width: 46px; background: linear-gradient(180deg, #F2994A, #E8842C); border-radius: .35rem .35rem 0 0; min-height: 4px; }
+.bar-label { font-size: .75rem; color: #9A7B5A; white-space: nowrap; }
+.bar-val { font-size: .8rem; font-weight: bold; color: #B85E0E; }
+.status-ok { color: #2E6B2E; font-weight: bold; }
+.status-no { color: #C0392B; font-weight: bold; }
+
+/* 未确认警示横幅 */
+.warn-banner {
+  background: #FDECEA; border: 3px solid #D32F2F; border-radius: .8rem;
+  padding: 1rem 1.1rem; margin-bottom: 1.2rem;
+  color: #8B1A1A; font-weight: bold; font-size: 1.05rem; line-height: 1.6;
+}
+
+/* ============ 长辈版今日服药卡片 ============ */
+.today-item {
+  background: #fff; border: 3px solid #F2C89B; border-radius: 1rem;
+  padding: 1.1rem 1.2rem; margin-bottom: 1rem;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  transition: background .3s, border-color .3s;
+}
+.today-item .t-name { font-size: 1.35rem; font-weight: bold; color: #B85E0E; }
+.today-item .t-detail { font-size: 1rem; color: #6B4A2A; margin-top: .2rem; }
+
+/* —— 当前待确认卡片：橙色底 + 白字 + 持续跳动 + 呼吸 —— */
+.today-item.active {
+  background: #FF8C00; border-color: #E67E00; color: #fff;
+  animation:
+    todayBounce 1s ease-in-out infinite,        /* 上下弹跳，无限循环 */
+    todayBreath 1.8s ease-in-out infinite;      /* 橙色明暗呼吸，像在"说话" */
+}
+.today-item.active .t-name { color: #fff; }
+.today-item.active .t-detail { color: rgba(255,255,255,.92); }
+
+@keyframes todayBounce {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-12px); }
+}
+@keyframes todayBreath {
+  0%, 100% { background-color: #FF8C00; box-shadow: 0 0 0 0 rgba(255,140,0,.45); }
+  50%      { background-color: #FFA640; box-shadow: 0 0 0 12px rgba(255,140,0,0); }
+}
+
+/* —— 已确认卡片：绿色"已记录" —— */
+.today-item.done {
+  background: #EAF6EA; border-color: #5FA860;
+}
+.today-item.done .t-name { color: #2E6B2E; }
+.today-item.done .t-detail { color: #4A7A4A; }
+
+/* —— 已"稍后提醒"卡片：恢复原样 + 小标记 —— */
+.today-item.snoozed { opacity: .85; }
+.snooze-badge {
+  font-size: .95rem; font-weight: bold; color: #B85E0E;
+  background: #FFF1E3; border: 2px solid #F2C89B; border-radius: .6rem;
+  padding: .5rem .9rem; white-space: nowrap;
+}
+
+.today-actions { display: flex; gap: .7rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.btn-taken, .btn-snooze {
+  font-size: 1.2rem; font-weight: bold; font-family: inherit;
+  min-height: 60px; min-width: 120px; padding: .6rem 1.1rem;
+  border-radius: .8rem; cursor: pointer; white-space: nowrap;
+}
+.btn-taken {
+  background: #5FA860; color: #fff; border: none;
+  box-shadow: 0 4px 0 #478545;
+}
+.btn-taken:active { transform: scale(.97); }
+.btn-snooze {
+  background: #fff; color: #D96F1A; border: 3px solid #E8842C;
+}
+.btn-snooze:active { transform: scale(.97); }
+/* 高亮卡片上的按钮反色，保证白字卡片上对比清晰 */
+.today-item.active .btn-taken { background: #fff; color: #2E6B2E; box-shadow: 0 4px 0 rgba(0,0,0,.15); }
+.today-item.active .btn-snooze { background: transparent; color: #fff; border-color: #fff; }
+
+.done-badge {
+  font-size: 1.25rem; font-weight: bold; color: #2E6B2E; white-space: nowrap;
+}
+
+/* —— 全部服完：大对勾 —— */
+.all-done { text-align: center; padding: 2.5rem 1rem; }
+.all-done .big-check {
+  font-size: 6.5rem; line-height: 1; color: #5FA860;
+  animation: checkPop .5s ease-out;
+}
+.all-done .done-text { font-size: 1.7rem; font-weight: bold; color: #2E6B2E; margin-top: 1rem; }
+@keyframes checkPop {
+  0% { transform: scale(.3); opacity: 0; }
+  70% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ============ Toast 提示 ============ */
+#toast {
+  position: fixed; left: 50%; bottom: 2.2rem; transform: translateX(-50%) translateY(20px);
+  background: rgba(61,43,31,.92); color: #fff; font-size: 1rem;
+  padding: .8rem 1.6rem; border-radius: 999px; z-index: 200;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  max-width: 90%; text-align: center;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============ 页脚：小字感谢语 ============ */
+.page-footer {
+  text-align: center;
+  padding: 1.2rem 1rem 1.8rem;
+  font-size: .82rem;
+  color: #B59A7C;
+  line-height: 1.7;
+}
+html.elderly .page-footer { font-size: .9rem; }
+
+/* 老人版整体更暖（背景沿用米黄+光晕，仅加深卡片描边） */
+html.elderly .panel, html.elderly .nav-card { border-color: #F2C89B; }
+</style>
+</head>
+<body>
+
+<!-- ================= 顶部栏 ================= -->
+<header class="topbar">
+  <button class="btn-back" id="btnBack" style="display:none" onclick="goHome()">‹ 返回</button>
+  <h1 id="topTitle">🛡️ 银铃药盾</h1>
+  <button class="btn-switch" id="btnSwitchRole" style="display:none" onclick="switchRole()">🔄 切换角色</button>
+  <span class="role-tag" id="roleTag" style="display:none"></span>
+</header>
+
+<!-- ================= 一键演示状态栏 ================= -->
+<div id="demoBar">
+  <span class="demo-label">演示中</span>
+  <span class="demo-text" id="demoText"></span>
+  <button class="btn-stop" onclick="stopDemo()">■ 停止演示</button>
+</div>
+
+<main>
+  <!-- ================= 视图-1：说明页（第一层） ================= -->
+  <div class="view" id="view-intro">
+    <div class="intro-wrap">
+      <div class="intro-logo">🛡️</div>
+      <h2 class="intro-title">银铃药盾</h2>
+      <p class="intro-sub">用药安全助手 · 展示型 Demo</p>
+      <div class="intro-desc">
+        本页面为展示型 Demo，用于演示银铃药盾的核心功能与交互流程。所有数据仅存储在本地浏览器中，不会上传。您可以体验药品录入、用药检查、提醒确认、就医清单等功能。请注意，本 Demo 不包含真实药物数据，仅用于功能展示。
+      </div>
+      <div class="intro-btns" style="margin-bottom:2.5rem">
+        <button class="btn-start" onclick="beginExperience()">开始体验</button>
+        <button class="btn-demo" onclick="startDemo()">▶ 一键演示完整流程</button>
+      </div>
+    </div>
+
+    <!-- 现有产品 vs 银铃药盾 对比表 -->
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <caption>现有产品 vs 银铃药盾</caption>
+        <thead>
+          <tr><th>对比项</th><th>现有产品</th><th>银铃药盾</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>提醒方式</td><td>单向提醒，不追踪</td><td class="better">提醒 + 确认闭环</td></tr>
+          <tr><td>数据存储</td><td>云端上传，隐私风险</td><td class="better">本地存储，仅同步确认状态</td></tr>
+          <tr><td>界面设计</td><td>通用界面，不适配老人</td><td class="better">长辈版 / 子女版自适应</td></tr>
+          <tr><td>药物检查</td><td>仅两两比对</td><td class="better">本地规则引擎 + 模糊匹配</td></tr>
+          <tr><td>就医支持</td><td>无</td><td class="better">一键生成用药清单</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= 视图0：角色选择（第二层） ================= -->
+  <div class="view" id="view-role">
+    <div class="role-hero">
+      <h2>请选择您的身份</h2>
+    </div>
+    <div class="role-cards">
+      <div class="role-card" onclick="selectRole('elderly')">
+        <div class="icon">👴</div>
+        <h3>我是长辈</h3>
+        <p>大字版 · 操作简单</p>
+      </div>
+      <div class="role-card" onclick="selectRole('child')">
+        <div class="icon">👨‍👩‍👧</div>
+        <h3>我是子女</h3>
+        <p>帮爸妈管理用药</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 视图1：主界面（卡片网格） ================= -->
+  <div class="view" id="view-home">
+    <div class="card-grid" id="homeCards"></div>
+  </div>
+
+  <!-- ================= 视图2：药品管理 / 我的药品 ================= -->
+  <div class="view" id="view-meds">
+    <div class="panel">
+      <h2 id="medsTitle">💊 药品管理</h2>
+      <button class="btn btn-primary btn-block" id="btnOpenAdd" onclick="openMedForm()" style="margin-bottom:1rem">✚ 添加药品</button>
+      <div id="medList"></div>
+    </div>
+  </div>
+
+  <!-- ================= 视图3：提醒设置 / 吃药提醒 ================= -->
+  <div class="view" id="view-remind">
+    <div class="panel" id="remindAddPanel">
+      <h2>⏰ 添加提醒</h2>
+      <div class="form-row">
+        <label for="remMed">选择药品</label>
+        <select id="remMed"></select>
+      </div>
+      <div class="form-row">
+        <label for="remTime">提醒时间</label>
+        <input type="time" id="remTime" value="08:00">
+      </div>
+      <div class="form-row">
+        <label for="remRepeat">重复方式</label>
+        <select id="remRepeat">
+          <option value="daily">每天</option>
+          <option value="once">单次</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="addReminder()">保存提醒</button>
+    </div>
+    <div class="panel">
+      <h2>📋 提醒列表</h2>
+      <div id="remList"></div>
+    </div>
+    <div class="panel">
+      <button class="btn btn-green btn-block" onclick="simulateRemind()">⏰ 模拟提醒</button>
+    </div>
+  </div>
+
+  <!-- ================= 视图4：用药检查 ================= -->
+  <div class="view" id="view-check">
+    <div class="panel">
+      <h2>🔍 当前药品</h2>
+      <div id="checkMedList"></div>
+    </div>
+    <div class="panel">
+      <button class="btn btn-primary btn-block" onclick="runCheck()">开始检查</button>
+    </div>
+    <div class="panel" id="checkResultPanel" style="display:none">
+      <h2>检查结果</h2>
+      <div id="checkResult"></div>
+    </div>
+  </div>
+
+  <!-- ================= 视图4b：用药提示（仅子女版） ================= -->
+  <div class="view" id="view-tips">
+    <div class="panel">
+      <h2>🔎 用药问题搜索</h2>
+      <div class="form-row">
+        <input type="text" id="tipSearch" placeholder="例如：感冒灵和布洛芬可以一起吃吗？" onkeydown="if(event.key==='Enter')searchTips()">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="searchTips()">搜索解答</button>
+    </div>
+    <div class="panel" id="tipAnswerPanel" style="display:none">
+      <h2>💬 解答结果</h2>
+      <div id="tipAnswer"></div>
+    </div>
+    <div class="panel">
+      <h2>💡 温馨用药提示</h2>
+      <div id="tipsList"></div>
+    </div>
+  </div>
+
+  <!-- ================= 视图5：就医清单 ================= -->
+  <div class="view" id="view-checklist">
+    <div class="panel">
+      <h2>📋 就医清单</h2>
+      <div id="checklistPreview"></div>
+      <div class="btn-row" style="margin-top:1rem">
+        <button class="btn btn-blue" onclick="openChecklistModal()">生成清单</button>
+        <button class="btn btn-gray" onclick="exportChecklist()">📄 导出为文本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 视图6：老人状态（仅子女版） ================= -->
+  <div class="view" id="view-status">
+    <div id="statusWarn"></div>
+    <div class="panel">
+      <h2>✅ 今日已服用</h2>
+      <div id="takenList"></div>
+    </div>
+    <div class="panel">
+      <h2>❗ 今日未服用 / 未确认</h2>
+      <div id="untakenList"></div>
+    </div>
+    <div class="panel">
+      <h2>📈 最近7天依从率</h2>
+      <div class="bar-chart" id="weekChart"></div>
+    </div>
+    <div class="panel">
+      <h2>⏭ 下次提醒</h2>
+      <div id="nextRem" style="font-size:1.1rem"></div>
+    </div>
+  </div>
+
+  <!-- ================= 视图8：今日服药（老人版极简） ================= -->
+  <div class="view" id="view-today">
+    <div class="panel">
+      <h2>💊 我今天吃药了吗？</h2>
+      <div id="todayList"></div>
+    </div>
+  </div>
+
+  <!-- ================= 视图7：设置 ================= -->
+  <div class="view" id="view-settings">
+    <div class="panel">
+      <h2>⚙️ 设置</h2>
+      <p id="roleNow" style="font-size:1.1rem;margin-bottom:1rem;color:#5A3A1A"></p>
+      <div class="btn-row">
+        <button class="btn btn-blue" onclick="switchRole()">🔄 切换角色</button>
+        <button class="btn btn-red" onclick="clearAll()">🗑 清空所有数据</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 全站页脚 ================= -->
+<footer class="page-footer">
+  感谢您使用银铃药盾，希望能给您带来安心、贴心的用药体验 🍊<br>
+  本 Demo 数据仅保存在本地浏览器中
+</footer>
+
+<!-- ================= 弹窗：添加/编辑药品 ================= -->
+<div class="modal-mask" id="medFormMask">
+  <div class="modal-box">
+    <h3 id="medFormTitle">添加药品</h3>
+    <div class="tabs">
+      <div class="tab active" data-tab="text" onclick="switchTab('text')">⌨️ 文字输入</div>
+      <div class="tab" data-tab="image" onclick="switchTab('image')">📷 药盒拍照</div>
+      <div class="tab" data-tab="voice" onclick="switchTab('voice')">🎤 语音录入</div>
+    </div>
+
+    <!-- 文字输入 -->
+    <div class="tab-pane active" id="pane-text">
+      <div class="form-row">
+        <label for="quickPick">常用药品快选</label>
+        <select id="quickPick">
+          <option value="">— 从常用药品中直接选择 —</option>
+        </select>
+      </div>
+      <div class="form-row autocomplete-wrap">
+        <label>药名（输入关键词可搜索）</label>
+        <input type="text" id="txtName" placeholder="请输入药品名称" autocomplete="off">
+        <div class="suggest-list" id="suggestList"></div>
+      </div>
+      <div class="form-row"><label>剂量</label><input type="text" id="txtDose" placeholder="例如：1片 / 5mg"></div>
+    </div>
+
+    <!-- 图片输入：拍照存档药盒照片，方便就医时给医生看 -->
+    <div class="tab-pane" id="pane-image">
+      <div class="form-row">
+        <label>拍摄/上传药盒照片（存档用，就医时出示给医生）</label>
+        <input type="file" id="imgFile" accept="image/*" style="font-size:1rem">
+      </div>
+      <div class="img-preview" id="imgPreview"></div>
+      <div class="form-row"><label>药名（手动填写）</label><input type="text" id="imgName" placeholder="请看着药盒填写药名"></div>
+      <div class="form-row"><label>剂量</label><input type="text" id="imgDose" placeholder="例如：1片 / 5mg"></div>
+    </div>
+
+    <!-- 语音输入：子女为老人快速录入 -->
+    <div class="tab-pane" id="pane-voice">
+      <p style="font-size:.9rem;color:#9A7B5A;margin-bottom:.6rem">子女为老人录入时，可直接说出药名快速填入。</p>
+      <button class="btn btn-green mic-btn" id="micBtn" onclick="startVoice()">🎤 点击说话（说出药名）</button>
+      <div class="mic-status" id="micStatus"></div>
+      <div class="form-row"><label>识别出的药名</label><input type="text" id="vName" placeholder="语音识别结果会填到这里"></div>
+      <div class="form-row"><label>剂量</label><input type="text" id="vDose" placeholder="例如：1片 / 5mg"></div>
+    </div>
+
+    <!-- 公共字段 -->
+    <div class="form-row">
+      <label for="fCat">药品类别</label>
+      <select id="fCat">
+        <option value="其他">其他</option>
+        <option value="降压药">降压药</option>
+        <option value="降糖药">降糖药</option>
+        <option value="抗凝药">抗凝药</option>
+        <option value="他汀类">他汀类</option>
+        <option value="镇静催眠药">镇静催眠药</option>
+        <option value="利尿剂">利尿剂</option>
+        <option value="抗生素">抗生素</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>服用时间（可多选）</label>
+      <div class="time-options">
+        <label><input type="checkbox" name="fTime" value="早">早</label>
+        <label><input type="checkbox" name="fTime" value="中">中</label>
+        <label><input type="checkbox" name="fTime" value="晚">晚</label>
+        <label><input type="checkbox" name="fTime" value="睡前">睡前</label>
+      </div>
+    </div>
+    <div class="form-row"><label>备注（选填）</label><input type="text" id="fNote" placeholder="例如：饭后服用"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-gray" onclick="closeMedForm()">取消</button>
+      <button class="btn btn-primary" onclick="submitMed()">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 弹窗：服药提醒（闭环：已服用/稍后提醒） ================= -->
+<div class="modal-mask" id="remindMask">
+  <div class="modal-box">
+    <h3>⏰ 服药提醒</h3>
+    <p class="remind-text" id="remindText"></p>
+    <div class="btn-row">
+      <button class="btn btn-green" onclick="confirmTaken()">✅ 已服用</button>
+      <button class="btn btn-gray" onclick="snoozeRemind()">🔔 稍后提醒</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 弹窗：风险警示 ================= -->
+<div class="modal-mask" id="alertMask">
+  <div class="modal-box alert">
+    <h3>⚠️ 用药风险警示</h3>
+    <div id="alertBody"></div>
+    <button class="btn btn-red btn-block" onclick="closeModal('alertMask')" style="margin-top:1rem">我知道了</button>
+  </div>
+</div>
+
+<!-- ================= 弹窗：全屏就医清单 ================= -->
+<div class="modal-mask" id="checklistMask">
+  <div class="modal-box fullscreen">
+    <h3>📋 就医用药清单</h3>
+    <p class="checklist-date" id="checklistDate"></p>
+    <div id="checklistBody"></div>
+    <button class="btn btn-gray btn-block" onclick="closeModal('checklistMask')" style="margin-top:1.2rem">关闭清单</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ================= 一键演示引导大鼠标 ================= -->
+<div id="demoCursor">
+  <svg viewBox="0 0 24 24">
+    <path d="M5 2 L5 19 L9.5 14.5 L12 21 L14.6 20 L12.1 13.6 L19 13.6 Z"
+      fill="#fff" stroke="#3D2B1F" stroke-width="1.4" stroke-linejoin="round"/>
+  </svg>
+  <span class="cursor-ripple"></span>
+</div>
+
+<script>
+/* ============================================================
+   数据层：localStorage 读写
+   ============================================================ */
+const KEY = { role: 'ss_role', meds: 'ss_meds', rems: 'ss_reminders', logs: 'ss_logs', unconf: 'ss_unconfirmed' };
+
+let meds = load(KEY.meds, []);
+let reminders = load(KEY.rems, []);
+let medLogs = load(KEY.logs, []);                 // 服药记录：[{med, dose, date, ts}]
+let unconfirmed = load(KEY.unconf, { date: '', list: [] });  // 今日连续未确认的药品
+let role = localStorage.getItem(KEY.role) || '';   // 'elderly' | 'child'
+let editingId = null;
+let currentTab = 'text';
+let tempImage = '';
+let pendingRemind = null;                          // 当前弹出的提醒 {name, dose, count}
+
+function load(key, def) {
+  try { return JSON.parse(localStorage.getItem(key)) || def; } catch (e) { return def; }
+}
+function saveMeds() { localStorage.setItem(KEY.meds, JSON.stringify(meds)); }
+function saveRems() { localStorage.setItem(KEY.rems, JSON.stringify(reminders)); }
+function saveLogs() { localStorage.setItem(KEY.logs, JSON.stringify(medLogs)); }
+function saveUnconf() { localStorage.setItem(KEY.unconf, JSON.stringify(unconfirmed)); }
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function todayStr() { return new Date().toDateString(); }
+
+/* ============================================================
+   语音播报
+   ============================================================ */
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN'; u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+
+/* ============================================================
+   Toast 反馈
+   ============================================================ */
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ============================================================
+   导航：视图切换
+   ============================================================ */
+const TITLES = {
+  'view-intro': '🛡️ 银铃药盾',
+  'view-home': '🛡️ 银铃药盾', 'view-meds': '', 'view-remind': '⏰ 吃药提醒',
+  'view-check': '🔍 用药检查', 'view-checklist': '📋 就医清单',
+  'view-tips': '💡 用药提示', 'view-today': '💊 今日服药',
+  'view-status': '📊 老人状态', 'view-settings': '⚙️ 设置', 'view-role': '🛡️ 银铃药盾'
+};
+
+function go(viewId) {
+  if (viewId === 'view-status' && role !== 'child') { toast('该功能仅子女版可用'); return; }
+  // 离开今日服药页时停止语音和跳动
+  const prevActive = document.querySelector('.view.active');
+  if (prevActive && prevActive.id === 'view-today' && viewId !== 'view-today') leaveToday();
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+  // 返回按钮：说明页、角色页、主界面均不显示
+  document.getElementById('btnBack').style.display =
+    (viewId === 'view-intro' || viewId === 'view-role' || viewId === 'view-home') ? 'none' : '';
+  // "切换角色"按钮：仅主界面右上角显示
+  document.getElementById('btnSwitchRole').style.display = viewId === 'view-home' ? '' : 'none';
+  // 角色标签：说明页和角色选择页不显示
+  document.getElementById('roleTag').style.display =
+    (role && viewId !== 'view-intro' && viewId !== 'view-role') ? '' : 'none';
+  document.getElementById('topTitle').textContent =
+    viewId === 'view-meds' ? (role === 'elderly' ? '💊 我的药品' : '💊 药品管理') : (TITLES[viewId] || '🛡️ 银铃药盾');
+  window.scrollTo(0, 0);
+  if (viewId === 'view-meds') renderMeds();
+  if (viewId === 'view-home') renderHomeCards();   // 回到主界面时刷新今日进度环
+  if (viewId === 'view-remind') renderReminders();
+  if (viewId === 'view-check') renderCheckPage();
+  if (viewId === 'view-checklist') renderChecklistPreview();
+  if (viewId === 'view-tips') renderTips();
+  if (viewId === 'view-status') renderStatus();
+  if (viewId === 'view-today') renderToday();
+  if (viewId === 'view-settings') renderSettings();
+}
+
+function goHome() { role ? go('view-home') : go('view-role'); }
+
+/* ============================================================
+   角色选择与主题
+   ============================================================ */
+function selectRole(r) {
+  role = r;
+  localStorage.setItem(KEY.role, r);
+  applyRoleTheme();
+  renderHomeCards();
+  toast(r === 'elderly' ? '已进入长辈版' : '已进入子女版');
+  go('view-home');
+}
+
+function applyRoleTheme() {
+  document.documentElement.classList.toggle('elderly', role === 'elderly');
+  const tag = document.getElementById('roleTag');
+  tag.style.display = role ? '' : 'none';
+  tag.textContent = role === 'elderly' ? '长辈版' : '子女版';
+}
+
+function switchRole() {
+  role = role === 'elderly' ? 'child' : 'elderly';
+  localStorage.setItem(KEY.role, role);
+  applyRoleTheme();
+  renderHomeCards();
+  toast('已切换为' + (role === 'elderly' ? '长辈版' : '子女版'));
+  go('view-home');
+}
+
+/* ============================================================
+   主界面卡片（按角色渲染）
+   ============================================================ */
+const CARDS = {
+  elderly: [
+    { icon: '💊', t: '我的药品', d: '查看已录入的药', v: 'view-meds' },
+    { icon: '⏰', t: '吃药提醒', d: '查看和设置提醒时间', v: 'view-remind' },
+    { icon: '🔍', t: '用药检查', d: '检查药物相互作用', v: 'view-check' },
+    { icon: '📋', t: '就医清单', d: '一键生成清单', v: 'view-checklist' },
+    { icon: '⚙️', t: '设置', d: '切换角色、清空数据', v: 'view-settings' }
+  ],
+  child: [
+    { icon: '💊', t: '药品管理', d: '录入、编辑、删除药品', v: 'view-meds' },
+    { icon: '⏰', t: '提醒设置', d: '为老人设置提醒时间', v: 'view-remind' },
+    { icon: '🔍', t: '用药检查', d: '药物相互作用检查', v: 'view-check' },
+    { icon: '💡', t: '用药提示', d: '温馨贴士与用药问答', v: 'view-tips' },
+    { icon: '📋', t: '就医清单', d: '生成并导出清单', v: 'view-checklist' },
+    { icon: '📊', t: '老人状态', d: '查看是否按时吃药', v: 'view-status' },
+    { icon: '⚙️', t: '设置', d: '切换角色、清空数据', v: 'view-settings' }
+  ]
+};
+
+function renderHomeCards() {
+  const grid = document.getElementById('homeCards');
+  grid.innerHTML = '';
+  // 长辈版：最顶部"今日进度环" + 超大"我今天吃药了吗"按钮
+  if (role === 'elderly') {
+    grid.appendChild(buildTodayRing());
+    const big = document.createElement('button');
+    big.className = 'big-today-btn';
+    big.innerHTML = '💊 我今天吃药了吗？<span class="sub">点这里查看今天的药，吃完点"已服用"</span>';
+    big.onclick = () => go('view-today');
+    grid.appendChild(big);
+  }
+  (CARDS[role] || []).forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'nav-card';
+    div.innerHTML = `<div class="icon">${c.icon}</div><h3>${c.t}</h3><p>${c.d}</p>`;
+    div.onclick = () => go(c.v);
+    grid.appendChild(div);
+  });
+}
+
+/* 今日服药进度环（SVG 圆环，中心 X/Y，全部完成变绿对勾） */
+function buildTodayRing() {
+  const total = meds.length;
+  const taken = meds.filter(m => isTakenToday(m.name)).length;
+  const allDone = total > 0 && taken === total;
+  const R = 52;
+  const C = 2 * Math.PI * R;                       // 周长 ≈ 326.7
+  const offset = allDone ? 0 : C * (1 - taken / Math.max(total, 1));
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ring-wrap';
+  wrap.innerHTML = `
+    <svg class="ring-svg" viewBox="0 0 120 120">
+      <circle class="ring-bg" cx="60" cy="60" r="${R}"></circle>
+      <circle class="ring-fg" cx="60" cy="60" r="${R}"
+        transform="rotate(-90 60 60)"
+        stroke="${allDone ? '#5FA860' : '#FF8C00'}"
+        stroke-dasharray="${C.toFixed(1)}"
+        stroke-dashoffset="${offset.toFixed(1)}"></circle>
+    </svg>
+    <div class="ring-center">
+      <span class="ring-num ${allDone ? 'all' : ''}">${allDone ? '✅' : taken + '/' + total}</span>
+    </div>
+    <div class="ring-caption">${allDone ? '今日已全部服用，真棒！' : '今日已服用 ' + taken + ' / ' + total + ' 种'}</div>`;
+  return wrap;
+}
+
+/* ============================================================
+   功能页1：药品管理
+   ============================================================ */
+function renderMeds() {
+  const isElderly = role === 'elderly';
+  document.getElementById('medsTitle').textContent = isElderly ? '💊 我的药品' : '💊 药品管理';
+  document.getElementById('btnOpenAdd').style.display = isElderly ? 'none' : '';
+
+  const box = document.getElementById('medList');
+  if (!meds.length) { box.innerHTML = '<div class="empty-tip">还没有录入药品。</div>'; return; }
+  box.innerHTML = '';
+  meds.forEach(m => {
+    const item = document.createElement('div');
+    item.className = 'list-item';
+    let html = '<div class="info"><div class="title">';
+    if (m.image) html += `<img class="thumb" src="${m.image}" alt="药盒照片">`;
+    html += `${escapeHtml(m.name)}（${escapeHtml(m.dose)}）`;
+    if (m.cat && m.cat !== '其他') html += `<span class="cat-tag">${escapeHtml(m.cat)}</span>`;
+    html += '</div>';
+    html += `<div class="detail">服用时间：${m.times.length ? m.times.join('、') : '未设置'}`;
+    if (m.note) html += `　｜　备注：${escapeHtml(m.note)}`;
+    if (m.image) html += `　｜　📷 已存药盒照片`;
+    html += '</div></div>';
+    if (!isElderly) {
+      html += `<div class="actions">
+        <button class="btn-small btn-edit" onclick="editMed(${m.id})">✏️ 编辑</button>
+        <button class="btn-small btn-del" onclick="deleteMed(${m.id})">🗑 删除</button>
+      </div>`;
+    }
+    item.innerHTML = html;
+    box.appendChild(item);
+  });
+}
+
+/* ---- 添加/编辑弹窗 ---- */
+function openMedForm() {
+  editingId = null;
+  document.getElementById('medFormTitle').textContent = '添加药品';
+  resetMedForm();
+  document.getElementById('medFormMask').classList.add('show');
+}
+function closeMedForm() { document.getElementById('medFormMask').classList.remove('show'); stopVoice(); }
+
+function resetMedForm() {
+  ['txtName', 'txtDose', 'imgName', 'imgDose', 'vName', 'vDose', 'fNote'].forEach(id => document.getElementById(id).value = '');
+  document.querySelectorAll('input[name="fTime"]').forEach(cb => cb.checked = false);
+  document.getElementById('fCat').value = '其他';
+  document.getElementById('imgPreview').innerHTML = '';
+  document.getElementById('imgFile').value = '';
+  document.getElementById('micStatus').textContent = '';
+  document.getElementById('quickPick').selectedIndex = 0;
+  hideSuggest();
+  tempImage = '';
+  switchTab('text');
+}
+
+function switchTab(name) {
+  currentTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+  if (name !== 'voice') stopVoice();
+}
+
+/* 药盒拍照：FileReader 预览存档 */
+document.getElementById('imgFile').addEventListener('change', function () {
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    tempImage = e.target.result;
+    document.getElementById('imgPreview').innerHTML = `<img src="${tempImage}" alt="药盒照片预览">`;
+    toast('药盒照片已存档');
+  };
+  reader.readAsDataURL(file);
+});
+
+/* 语音输入：webkitSpeechRecognition，不支持时优雅降级 */
+let recognizer = null;
+function startVoice() {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById('micStatus');
+  if (!Rec) { status.textContent = '当前浏览器不支持语音输入，请改用文字输入。'; return; }
+  recognizer = new Rec();
+  recognizer.lang = 'zh-CN';
+  recognizer.interimResults = false;
+  status.textContent = '正在聆听，请说出药名…';
+  document.getElementById('micBtn').textContent = '🎤 聆听中…';
+  recognizer.onresult = e => {
+    const text = e.results[0][0].transcript.trim();
+    document.getElementById('vName').value = text;
+    status.textContent = '识别成功：' + text;
+  };
+  recognizer.onerror = () => { status.textContent = '识别失败，请重试或改用文字输入。'; };
+  recognizer.onend = () => { document.getElementById('micBtn').textContent = '🎤 点击说话（说出药名）'; };
+  recognizer.start();
+}
+function stopVoice() { if (recognizer) { try { recognizer.stop(); } catch (e) {} } }
+
+/* 编辑：回填表单 */
+function editMed(id) {
+  const m = meds.find(x => x.id === id);
+  if (!m) return;
+  editingId = id;
+  resetMedForm();
+  document.getElementById('medFormTitle').textContent = '编辑药品';
+  document.getElementById('txtName').value = m.name;
+  document.getElementById('txtDose').value = m.dose;
+  document.getElementById('fNote').value = m.note || '';
+  document.getElementById('fCat').value = m.cat || '其他';
+  document.querySelectorAll('input[name="fTime"]').forEach(cb => cb.checked = m.times.includes(cb.value));
+  document.getElementById('medFormMask').classList.add('show');
+}
+
+/* 提交（新增或保存编辑） */
+function submitMed() {
+  let name = '', dose = '';
+  if (currentTab === 'text') { name = txtVal('txtName'); dose = txtVal('txtDose'); }
+  else if (currentTab === 'image') { name = txtVal('imgName'); dose = txtVal('imgDose'); }
+  else { name = txtVal('vName'); dose = txtVal('vDose'); }
+
+  if (!name || !dose) { toast('请填写药名和剂量'); return; }
+
+  const times = Array.from(document.querySelectorAll('input[name="fTime"]:checked')).map(cb => cb.value);
+  const note = txtVal('fNote');
+  const cat = document.getElementById('fCat').value;
+
+  if (editingId) {
+    const m = meds.find(x => x.id === editingId);
+    Object.assign(m, { name, dose, times, note, cat });
+    toast('药品已更新');
+    saveMeds();
+    closeMedForm();
+    renderMeds();
+  } else {
+    // 先与已有药品比对相互作用，再入库
+    const risks = checkNewMed({ name, cat });
+    meds.push({ id: Date.now(), name, dose, times, note, cat, image: currentTab === 'image' ? tempImage : '' });
+    toast('添加成功');
+    saveMeds();
+    closeMedForm();
+    renderMeds();
+    if (risks.length) showRiskAlert(risks);
+  }
+}
+function txtVal(id) { return document.getElementById(id).value.trim(); }
+
+function deleteMed(id) {
+  const m = meds.find(x => x.id === id);
+  if (!m || !confirm(`确定要删除「${m.name}」吗？`)) return;
+  meds = meds.filter(x => x.id !== id);
+  saveMeds();
+  renderMeds();
+  toast('已删除');
+}
+
+/* ============================================================
+   相互作用规则库：110 条，覆盖老年人常见用药
+   格式：{drug1, drug2, risk, level}  level: high/mid/low
+   匹配方式：药名模糊包含 或 药品类别相等
+   ============================================================ */
+const INTERACTION_RULES = [
+  // —— 抗凝/抗血小板 ——
+  {drug1:'阿司匹林',drug2:'华法林',risk:'出血风险增加，尤其是胃肠道和脑出血',level:'high'},
+  {drug1:'阿司匹林',drug2:'氯吡格雷',risk:'双联抗血小板，出血风险增加',level:'mid'},
+  {drug1:'布洛芬',drug2:'华法林',risk:'出血风险显著增加',level:'high'},
+  {drug1:'双氯芬酸',drug2:'华法林',risk:'出血风险显著增加',level:'high'},
+  {drug1:'吲哚美辛',drug2:'华法林',risk:'出血风险显著增加',level:'high'},
+  {drug1:'萘普生',drug2:'华法林',risk:'出血风险显著增加',level:'high'},
+  {drug1:'华法林',drug2:'维生素K',risk:'抗凝效果减弱，血栓风险增加',level:'mid'},
+  {drug1:'华法林',drug2:'甲硝唑',risk:'抗凝作用增强，出血风险增加',level:'high'},
+  {drug1:'华法林',drug2:'红霉素',risk:'抗凝作用增强，出血风险增加',level:'high'},
+  {drug1:'华法林',drug2:'克拉霉素',risk:'抗凝作用增强，出血风险增加',level:'high'},
+  {drug1:'华法林',drug2:'环丙沙星',risk:'抗凝作用增强，出血风险增加',level:'high'},
+  {drug1:'华法林',drug2:'胺碘酮',risk:'抗凝作用增强，需监测INR',level:'mid'},
+  {drug1:'华法林',drug2:'丹参',risk:'出血风险增加',level:'mid'},
+  {drug1:'华法林',drug2:'银杏',risk:'出血风险增加',level:'mid'},
+  {drug1:'华法林',drug2:'人参',risk:'可能影响抗凝效果',level:'mid'},
+  {drug1:'华法林',drug2:'对乙酰氨基酚',risk:'长期合用增强抗凝，需监测INR',level:'mid'},
+  {drug1:'利伐沙班',drug2:'布洛芬',risk:'出血风险显著增加',level:'high'},
+  {drug1:'达比加群',drug2:'布洛芬',risk:'出血风险显著增加',level:'high'},
+  {drug1:'氯吡格雷',drug2:'奥美拉唑',risk:'奥美拉唑降低氯吡格雷抗血小板疗效',level:'mid'},
+  {drug1:'氯吡格雷',drug2:'布洛芬',risk:'出血风险增加',level:'mid'},
+  {drug1:'阿司匹林',drug2:'布洛芬',risk:'布洛芬减弱阿司匹林的心血管保护作用',level:'mid'},
+  {drug1:'阿司匹林',drug2:'银杏',risk:'出血风险增加',level:'mid'},
+  // —— 他汀类 ——
+  {drug1:'阿托伐他汀',drug2:'红霉素',risk:'横纹肌溶解风险，可致肾衰竭',level:'high'},
+  {drug1:'辛伐他汀',drug2:'红霉素',risk:'横纹肌溶解风险，禁止合用',level:'high'},
+  {drug1:'阿托伐他汀',drug2:'克拉霉素',risk:'横纹肌溶解风险',level:'high'},
+  {drug1:'辛伐他汀',drug2:'克拉霉素',risk:'横纹肌溶解风险，禁止合用',level:'high'},
+  {drug1:'辛伐他汀',drug2:'伊曲康唑',risk:'横纹肌溶解风险，禁止合用',level:'high'},
+  {drug1:'阿托伐他汀',drug2:'伊曲康唑',risk:'他汀浓度升高，肌病风险',level:'mid'},
+  {drug1:'辛伐他汀',drug2:'环孢素',risk:'横纹肌溶解风险，禁止合用',level:'high'},
+  {drug1:'阿托伐他汀',drug2:'环孢素',risk:'他汀浓度升高，肌病风险',level:'mid'},
+  {drug1:'辛伐他汀',drug2:'胺碘酮',risk:'肌病风险增加',level:'mid'},
+  {drug1:'辛伐他汀',drug2:'维拉帕米',risk:'肌病风险增加',level:'mid'},
+  {drug1:'辛伐他汀',drug2:'氨氯地平',risk:'辛伐他汀浓度升高，剂量需限制',level:'mid'},
+  {drug1:'他汀',drug2:'红霉素',risk:'横纹肌溶解风险',level:'high'},
+  {drug1:'他汀',drug2:'非诺贝特',risk:'肌病风险增加，需监测肌酸激酶',level:'mid'},
+  {drug1:'他汀',drug2:'烟酸',risk:'肌病风险增加',level:'mid'},
+  // —— 降压药/心血管 ——
+  {drug1:'降压药',drug2:'布洛芬',risk:'降压效果减弱，血压可能升高',level:'mid'},
+  {drug1:'降压药',drug2:'双氯芬酸',risk:'降压效果减弱',level:'mid'},
+  {drug1:'降压药',drug2:'吲哚美辛',risk:'降压效果减弱',level:'mid'},
+  {drug1:'缬沙坦',drug2:'布洛芬',risk:'降压效果减弱，肾功能损害风险',level:'mid'},
+  {drug1:'卡托普利',drug2:'螺内酯',risk:'高血钾风险，可致心律失常',level:'high'},
+  {drug1:'依那普利',drug2:'螺内酯',risk:'高血钾风险',level:'high'},
+  {drug1:'缬沙坦',drug2:'螺内酯',risk:'高血钾风险，需监测血钾',level:'mid'},
+  {drug1:'氯沙坦',drug2:'螺内酯',risk:'高血钾风险',level:'mid'},
+  {drug1:'卡托普利',drug2:'氯化钾',risk:'高钾血症风险',level:'high'},
+  {drug1:'依那普利',drug2:'氯化钾',risk:'高钾血症风险',level:'high'},
+  {drug1:'螺内酯',drug2:'氯化钾',risk:'严重高钾血症风险，禁止合用',level:'high'},
+  {drug1:'阿米洛利',drug2:'卡托普利',risk:'高钾血症风险',level:'high'},
+  {drug1:'维拉帕米',drug2:'美托洛尔',risk:'严重心动过缓和传导阻滞风险',level:'high'},
+  {drug1:'地尔硫卓',drug2:'美托洛尔',risk:'心动过缓风险',level:'high'},
+  {drug1:'硝酸甘油',drug2:'西地那非',risk:'严重低血压，可危及生命，禁止合用',level:'high'},
+  {drug1:'单硝酸异山梨酯',drug2:'西地那非',risk:'严重低血压，禁止合用',level:'high'},
+  {drug1:'伪麻黄碱',drug2:'降压药',risk:'血压升高，降压效果减弱',level:'mid'},
+  {drug1:'伪麻黄碱',drug2:'美托洛尔',risk:'血压升高',level:'mid'},
+  // —— 地高辛 ——
+  {drug1:'地高辛',drug2:'利尿剂',risk:'低钾血症风险，诱发地高辛中毒和心律失常',level:'high'},
+  {drug1:'地高辛',drug2:'呋塞米',risk:'低钾诱发地高辛中毒',level:'high'},
+  {drug1:'地高辛',drug2:'氢氯噻嗪',risk:'低钾诱发地高辛中毒',level:'high'},
+  {drug1:'地高辛',drug2:'吲达帕胺',risk:'低钾诱发地高辛中毒',level:'mid'},
+  {drug1:'地高辛',drug2:'胺碘酮',risk:'地高辛浓度升高70%-100%，中毒风险',level:'high'},
+  {drug1:'地高辛',drug2:'红霉素',risk:'地高辛浓度升高',level:'mid'},
+  {drug1:'地高辛',drug2:'克拉霉素',risk:'地高辛浓度升高',level:'mid'},
+  {drug1:'地高辛',drug2:'地尔硫卓',risk:'地高辛浓度升高，心动过缓',level:'mid'},
+  {drug1:'地高辛',drug2:'甘草',risk:'低钾诱发地高辛中毒',level:'mid'},
+  {drug1:'地高辛',drug2:'奥美拉唑',risk:'地高辛吸收增加',level:'low'},
+  // —— 降糖药 ——
+  {drug1:'二甲双胍',drug2:'造影剂',risk:'肾功能损害和乳酸酸中毒风险，检查前需停药',level:'high'},
+  {drug1:'二甲双胍',drug2:'酒精',risk:'乳酸酸中毒风险，严禁饮酒',level:'high'},
+  {drug1:'格列本脲',drug2:'酒精',risk:'双硫仑样反应和严重低血糖',level:'high'},
+  {drug1:'格列美脲',drug2:'酒精',risk:'低血糖风险增加',level:'mid'},
+  {drug1:'降糖药',drug2:'糖皮质激素',risk:'血糖升高，需加强血糖监测',level:'mid'},
+  {drug1:'二甲双胍',drug2:'泼尼松',risk:'血糖升高，降糖效果减弱',level:'mid'},
+  {drug1:'格列美脲',drug2:'泼尼松',risk:'血糖升高，需调整剂量',level:'mid'},
+  {drug1:'胰岛素',drug2:'泼尼松',risk:'血糖升高，胰岛素剂量需调整',level:'mid'},
+  {drug1:'地塞米松',drug2:'二甲双胍',risk:'血糖升高',level:'mid'},
+  {drug1:'降糖药',drug2:'呋塞米',risk:'血糖轻度升高',level:'low'},
+  {drug1:'格列本脲',drug2:'环丙沙星',risk:'严重低血糖风险',level:'mid'},
+  {drug1:'格列美脲',drug2:'左氧氟沙星',risk:'血糖异常波动',level:'mid'},
+  {drug1:'胰岛素',drug2:'美托洛尔',risk:'掩盖低血糖症状（心慌、出汗），延误识别',level:'mid'},
+  // —— 镇静催眠/中枢 ——
+  {drug1:'艾司唑仑',drug2:'酒精',risk:'呼吸抑制风险，严禁合用',level:'high'},
+  {drug1:'地西泮',drug2:'酒精',risk:'呼吸抑制风险，严禁合用',level:'high'},
+  {drug1:'佐匹克隆',drug2:'酒精',risk:'中枢抑制加重，严禁合用',level:'high'},
+  {drug1:'唑吡坦',drug2:'酒精',risk:'中枢抑制加重，严禁合用',level:'high'},
+  {drug1:'镇静催眠药',drug2:'酒精',risk:'呼吸抑制风险',level:'high'},
+  {drug1:'艾司唑仑',drug2:'氯苯那敏',risk:'嗜睡和中枢抑制加重，跌倒风险',level:'mid'},
+  {drug1:'地西泮',drug2:'氯苯那敏',risk:'嗜睡加重，老年人跌倒风险',level:'mid'},
+  {drug1:'艾司唑仑',drug2:'吗啡',risk:'严重呼吸抑制，禁止合用',level:'high'},
+  {drug1:'唑吡坦',drug2:'艾司唑仑',risk:'镇静作用叠加，跌倒风险',level:'mid'},
+  {drug1:'氯苯那敏',drug2:'酒精',risk:'嗜睡加重',level:'mid'},
+  {drug1:'艾司唑仑',drug2:'红霉素',risk:'代谢减慢，镇静时间延长',level:'mid'},
+  // —— 抗生素 ——
+  {drug1:'头孢',drug2:'酒精',risk:'双硫仑样反应，可危及生命，严禁饮酒',level:'high'},
+  {drug1:'头孢呋辛',drug2:'酒精',risk:'双硫仑样反应，严禁饮酒',level:'high'},
+  {drug1:'甲硝唑',drug2:'酒精',risk:'双硫仑样反应，严禁饮酒',level:'high'},
+  {drug1:'替硝唑',drug2:'酒精',risk:'双硫仑样反应，严禁饮酒',level:'high'},
+  {drug1:'环丙沙星',drug2:'茶碱',risk:'茶碱浓度升高，可致中毒',level:'high'},
+  {drug1:'左氧氟沙星',drug2:'茶碱',risk:'茶碱浓度升高',level:'mid'},
+  {drug1:'环丙沙星',drug2:'碳酸钙',risk:'钙剂降低环丙沙星吸收，间隔2小时服用',level:'low'},
+  {drug1:'左氧氟沙星',drug2:'碳酸钙',risk:'钙剂降低吸收，间隔2小时服用',level:'low'},
+  {drug1:'左氧氟沙星',drug2:'蒙脱石散',risk:'蒙脱石吸附药物降低疗效，间隔服用',level:'low'},
+  {drug1:'四环素',drug2:'碳酸钙',risk:'形成螯合物，两者吸收均降低',level:'mid'},
+  {drug1:'茶碱',drug2:'红霉素',risk:'茶碱浓度升高，可致中毒',level:'high'},
+  {drug1:'多潘立酮',drug2:'红霉素',risk:'QT间期延长，心律失常风险',level:'mid'},
+  // —— 糖皮质激素 ——
+  {drug1:'泼尼松',drug2:'布洛芬',risk:'胃肠道溃疡和出血风险增加',level:'mid'},
+  {drug1:'泼尼松',drug2:'阿司匹林',risk:'胃肠道损伤风险增加',level:'mid'},
+  {drug1:'泼尼松',drug2:'呋塞米',risk:'低钾血症风险增加',level:'mid'},
+  {drug1:'地塞米松',drug2:'布洛芬',risk:'胃肠道溃疡风险增加',level:'mid'},
+  // —— 其他常见 ——
+  {drug1:'甲氨蝶呤',drug2:'布洛芬',risk:'甲氨蝶呤毒性增加，可致骨髓抑制',level:'high'},
+  {drug1:'甲氨蝶呤',drug2:'阿司匹林',risk:'甲氨蝶呤毒性增加',level:'high'},
+  {drug1:'别嘌醇',drug2:'氢氯噻嗪',risk:'别嘌醇过敏风险增加',level:'mid'},
+  {drug1:'碳酸钙',drug2:'左甲状腺素',risk:'钙剂降低甲状腺素吸收，间隔4小时服用',level:'low'},
+  {drug1:'铁剂',drug2:'左甲状腺素',risk:'铁剂降低甲状腺素吸收，间隔4小时服用',level:'low'},
+  {drug1:'甘草',drug2:'利尿剂',risk:'低钾血症风险增加',level:'mid'},
+  {drug1:'阿司匹林',drug2:'甲氧氯普胺',risk:'阿司匹林吸收加快，起效增强',level:'low'}
+];
+
+const LEVEL_TEXT = { high: '高风险', mid: '中风险', low: '低风险' };
+const LEVEL_ORDER = { high: 0, mid: 1, low: 2 };
+
+/* 药名模糊匹配：名称互相包含 或 药品类别命中关键词 */
+function medMatches(med, kw) {
+  if (med.name.includes(kw)) return true;
+  if (kw.length >= 2 && med.name.length >= 2 && kw.includes(med.name)) return true;
+  if (med.cat && med.cat === kw) return true;
+  return false;
+}
+
+/* 新药与已有药品比对 */
+function checkNewMed(newMed) {
+  const hits = [];
+  for (const old of meds) {
+    for (const rule of INTERACTION_RULES) {
+      const hit = (medMatches({ name: newMed.name, cat: newMed.cat }, rule.drug1) && medMatches(old, rule.drug2)) ||
+                  (medMatches({ name: newMed.name, cat: newMed.cat }, rule.drug2) && medMatches(old, rule.drug1));
+      if (hit) hits.push({ text: `${newMed.name} + ${old.name}：${rule.risk}`, level: rule.level });
+    }
+  }
+  // 去重（同一对药可能命中多条）
+  const seen = new Set();
+  return hits.filter(h => { if (seen.has(h.text)) return false; seen.add(h.text); return true; })
+             .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+}
+
+/* 红色风险警示弹窗 + 语音播报 */
+function showRiskAlert(risks) {
+  document.getElementById('alertBody').innerHTML =
+    risks.map(r => `<div class="risk-card lv-${r.level}"><span class="level-tag">${LEVEL_TEXT[r.level]}</span>⚠️ ${r.text}</div>`).join('');
+  document.getElementById('alertMask').classList.add('show');
+  speak('警告：发现用药风险。' + risks.map(r => r.text).join('。'));
+}
+
+/* ============================================================
+   功能页3：用药检查
+   ============================================================ */
+function renderCheckPage() {
+  const box = document.getElementById('checkMedList');
+  box.innerHTML = meds.length
+    ? meds.map(m => `<div class="list-item"><div class="info"><div class="title">${escapeHtml(m.name)}（${escapeHtml(m.dose)}）${m.cat && m.cat !== '其他' ? `<span class="cat-tag">${escapeHtml(m.cat)}</span>` : ''}</div></div></div>`).join('')
+    : '<div class="empty-tip">还没有录入药品。</div>';
+  document.getElementById('checkResultPanel').style.display = 'none';
+}
+
+function runCheck() {
+  const hits = [];
+  for (let i = 0; i < meds.length; i++) {
+    for (let j = i + 1; j < meds.length; j++) {
+      for (const rule of INTERACTION_RULES) {
+        const hit = (medMatches(meds[i], rule.drug1) && medMatches(meds[j], rule.drug2)) ||
+                    (medMatches(meds[i], rule.drug2) && medMatches(meds[j], rule.drug1));
+        if (hit) hits.push({ text: `${meds[i].name} + ${meds[j].name}：${rule.risk}`, level: rule.level });
+      }
+    }
+  }
+  const seen = new Set();
+  const uniq = hits.filter(h => { if (seen.has(h.text)) return false; seen.add(h.text); return true; })
+                   .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+
+  const panel = document.getElementById('checkResultPanel');
+  const box = document.getElementById('checkResult');
+  panel.style.display = '';
+  const timeStr = new Date().toLocaleString('zh-CN');
+  if (uniq.length) {
+    box.innerHTML = uniq.map(h =>
+      `<div class="risk-card lv-${h.level}"><span class="level-tag">${LEVEL_TEXT[h.level]}</span>⚠️ ${h.text}</div>`).join('')
+      + `<div class="check-time">检查时间：${timeStr}　｜　共比对 ${INTERACTION_RULES.length} 条规则</div>`;
+    speak('警告：发现' + uniq.length + '项用药风险，请咨询医生。');
+  } else {
+    box.innerHTML = '<div class="safe-card">✅ 未发现相互作用风险</div>'
+      + `<div class="check-time">检查时间：${timeStr}　｜　共比对 ${INTERACTION_RULES.length} 条规则</div>`;
+    speak('检查完成，未发现相互作用风险。');
+  }
+  panel.scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ============================================================
+   功能页2：提醒设置 + 闭环（已服用/稍后提醒）
+   ============================================================ */
+function renderReminders() {
+  const sel = document.getElementById('remMed');
+  sel.innerHTML = meds.length
+    ? meds.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')
+    : '<option value="">（请先在药品管理中添加药品）</option>';
+
+  const box = document.getElementById('remList');
+  if (!reminders.length) { box.innerHTML = '<div class="empty-tip">还没有设置提醒。</div>'; return; }
+  box.innerHTML = '';
+  reminders.forEach(r => {
+    const item = document.createElement('div');
+    item.className = 'list-item';
+    item.innerHTML = `
+      <div class="info">
+        <div class="title">${escapeHtml(r.medName)}</div>
+        <div class="detail">时间：${r.time}　｜　${r.repeat === 'daily' ? '每天' : '单次'}</div>
+      </div>
+      <div class="actions"><button class="btn-small btn-del" onclick="deleteReminder(${r.id})">🗑 删除</button></div>`;
+    box.appendChild(item);
+  });
+}
+
+function addReminder() {
+  const medId = Number(document.getElementById('remMed').value);
+  const time = document.getElementById('remTime').value;
+  const repeat = document.getElementById('remRepeat').value;
+  const m = meds.find(x => x.id === medId);
+  if (!m) { toast('请先添加药品'); return; }
+  if (!time) { toast('请选择提醒时间'); return; }
+  reminders.push({ id: Date.now(), medName: m.name, dose: m.dose, time, repeat, lastFired: '' });
+  saveRems();
+  renderReminders();
+  toast('提醒已保存');
+}
+
+function deleteReminder(id) {
+  reminders = reminders.filter(r => r.id !== id);
+  saveRems();
+  renderReminders();
+  toast('已删除提醒');
+}
+
+/* 模拟提醒：取列表第一种药 */
+function simulateRemind() {
+  if (!meds.length) { toast('药品列表为空，请先录入药品'); return; }
+  fireRemind(meds[0].name, meds[0].dose, 0);
+}
+
+/* 弹出提醒框（闭环：已服用 / 稍后提醒）+ 语音播报 */
+function fireRemind(name, dose, count) {
+  pendingRemind = { name, dose, count: count || 0 };
+  const text = `该吃药了，请服用${name}，剂量${dose || ''}`;
+  document.getElementById('remindText').textContent = text;
+  document.getElementById('remindMask').classList.add('show');
+  speak(text);
+}
+
+/* 点"已服用"：记录到本地日志 */
+function confirmTaken() {
+  if (!pendingRemind) return;
+  medLogs.push({ med: pendingRemind.name, dose: pendingRemind.dose, date: todayStr(), ts: Date.now() });
+  saveLogs();
+  // 若之前在未确认名单中，确认后移除
+  if (unconfirmed.date === todayStr() && unconfirmed.list.includes(pendingRemind.name)) {
+    unconfirmed.list = unconfirmed.list.filter(n => n !== pendingRemind.name);
+    saveUnconf();
+  }
+  closeModal('remindMask');
+  pendingRemind = null;
+  toast('已记录服药');
+  speak('好的，已记录服药');
+  // 如果当前在今日服药页，刷新按钮状态
+  if (document.getElementById('view-today').classList.contains('active')) renderToday();
+}
+
+/* 点"稍后提醒"：5分钟后再次弹出；连续两次未确认 → 记录警示 */
+function snoozeRemind() {
+  if (!pendingRemind) return;
+  const p = pendingRemind;
+  p.count++;
+  closeModal('remindMask');
+  pendingRemind = null;
+  if (p.count >= 2) {
+    // 连续两次未确认 → 记入未确认名单（子女版可见）
+    if (unconfirmed.date !== todayStr()) unconfirmed = { date: todayStr(), list: [] };
+    if (!unconfirmed.list.includes(p.name)) unconfirmed.list.push(p.name);
+    saveUnconf();
+    toast('已通知子女：老人未确认服药');
+  } else {
+    toast('将在5分钟后再次提醒');
+  }
+  setTimeout(() => fireRemind(p.name, p.dose, p.count), 5 * 60 * 1000);
+}
+
+/* 到点自动弹窗：每20秒检查一次 */
+setInterval(() => {
+  const now = new Date();
+  const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const today = todayStr();
+  reminders.forEach(r => {
+    if (r.time === hm && r.lastFired !== today + hm) {
+      r.lastFired = today + hm;
+      if (r.repeat === 'once') reminders = reminders.filter(x => x.id !== r.id);
+      saveRems();
+      fireRemind(r.medName, r.dose, 0);
+    }
+  });
+}, 20000);
+
+/* ============================================================
+   长辈版极简：今日服药页（逐张确认 + 语音引导 + 跳动高亮）
+   ============================================================ */
+function isTakenToday(name) {
+  return medLogs.some(l => l.date === todayStr() && l.med === name);
+}
+
+/* —— 页面内流程状态 ——
+   flow.pending：本轮待处理药品在 meds 中的下标队列（已服/已稍后的剔除）
+   flow.idx：当前处理到队列第几张
+   todaySnoozed：本会话内已点"稍后提醒"的药名 → 5分钟后重新弹窗
+   todaySeq：语音序号，每次新播报自增，使旧的 onend 回调失效（防止竞态） */
+let flow = { pending: [], idx: 0 };
+let todaySnoozed = {};
+let todaySeq = 0;
+const SNOOZE_MS = 5 * 60 * 1000;   // "稍后提醒"间隔：5分钟
+
+function renderToday() {
+  todaySeq++;                                    // 作废离开前的语音回调链
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  renderTodayCards();
+  beginTodayFlow();
+}
+
+/* 只负责根据数据渲染卡片列表 */
+function renderTodayCards() {
+  const box = document.getElementById('todayList');
+  if (!meds.length) { box.innerHTML = '<div class="empty-tip">今天没有需要服用的药品。</div>'; return; }
+  box.innerHTML = '';
+  meds.forEach((m, i) => {
+    const taken = isTakenToday(m.name);
+    const snoozed = !!todaySnoozed[m.name];
+    let stateCls = '';
+    if (taken) stateCls = 'done';
+    else if (snoozed) stateCls = 'snoozed';
+
+    let actionHtml;
+    if (taken) {
+      actionHtml = '<span class="done-badge">✅ 已记录</span>';
+    } else if (snoozed) {
+      // 已稍后但老人其实已经吃了：允许随时补记"已服用"
+      actionHtml = `<div class="today-actions">
+        <span class="snooze-badge">⏰ 稍后再提醒您</span>
+        <button class="btn-taken" onclick="takeSnoozedNow(${i})">✅ 已服用</button>
+      </div>`;
+    } else {
+      actionHtml = `<div class="today-actions">
+        <button class="btn-taken" onclick="todayConfirm(${i})">✅ 已服用</button>
+        <button class="btn-snooze" onclick="todaySnooze(${i})">🔔 稍后提醒</button>
+      </div>`;
+    }
+
+    const div = document.createElement('div');
+    div.className = 'today-item ' + stateCls;
+    div.id = 'today-card-' + i;
+    div.innerHTML = `
+      <div>
+        <div class="t-name">${escapeHtml(m.name)}</div>
+        <div class="t-detail">${escapeHtml(m.dose)}　｜　${m.times.length ? m.times.join('、') : '按需'}</div>
+      </div>
+      ${actionHtml}`;
+    box.appendChild(div);
+  });
+}
+
+/* 计算本轮待处理队列并开始引导 */
+function beginTodayFlow() {
+  flow.pending = meds
+    .map((m, i) => i)
+    .filter(i => !isTakenToday(meds[i].name) && !todaySnoozed[meds[i].name]);
+  flow.idx = 0;
+
+  // 没有待处理：全部服完 → 大对勾 + 表扬
+  if (!flow.pending.length) {
+    if (meds.length && meds.every(m => isTakenToday(m.name))) showAllDone(true);
+    return;
+  }
+  announceCurrent(true);
+}
+
+/* 高亮当前卡片并语音播报 */
+function announceCurrent(isFirst) {
+  const i = flow.pending[flow.idx];
+  if (i === undefined) return;
+  const m = meds[i];
+
+  // 其余待服药名（用于"还有XXX"）
+  const rest = flow.pending.slice(flow.idx + 1).map(k => meds[k].name);
+
+  // 仅当前卡片跳动 + 橙底白字
+  document.querySelectorAll('.today-item').forEach(el => el.classList.remove('active'));
+  const card = document.getElementById('today-card-' + i);
+  if (card) card.classList.add('active');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  const text = (isFirst ? '你今天吃' : '接下来，你今天吃')
+    + m.name + '了吗？'
+    + (rest.length ? '还有' + rest.join('、') + '。' : '');
+  todaySpeak(text);
+}
+
+/* 点"已服用"：记录 → 卡片变绿 → 语音确认 → 自动引导下一张 */
+function todayConfirm(i) {
+  if (flow.pending[flow.idx] !== i) return;   // 只响应当前跳动的卡片
+  const m = meds[i];
+
+  // 写入本地服药日志
+  medLogs.push({ med: m.name, dose: m.dose, date: todayStr(), ts: Date.now() });
+  saveLogs();
+  if (unconfirmed.date === todayStr() && unconfirmed.list.includes(m.name)) {
+    unconfirmed.list = unconfirmed.list.filter(n => n !== m.name);
+    saveUnconf();
+  }
+
+  flow.idx++;
+  renderTodayCards();                        // 当前卡片变绿"已记录"、停止跳动
+  advanceFlow('好的，已记录');
+}
+
+/* 点"稍后提醒"：停止跳动恢复原样 → 5分钟后再提醒 → 引导下一张 */
+function todaySnooze(i) {
+  if (flow.pending[flow.idx] !== i) return;
+  const m = meds[i];
+
+  todaySnoozed[m.name] = true;               // 标记本轮已稍后
+  setTimeout(() => {
+    delete todaySnoozed[m.name];
+    // 5分钟后仍未服用才弹提醒
+    if (!isTakenToday(m.name)) fireRemind(m.name, m.dose, 0);
+  }, SNOOZE_MS);
+
+  flow.idx++;
+  renderTodayCards();                        // 卡片恢复原样、停止跳动
+  advanceFlow('好的，稍后再提醒你');
+}
+
+/* 播报确认语，说完后进入下一张；全部处理完则收尾 */
+function advanceFlow(phrase) {
+  if (flow.idx < flow.pending.length) {
+    todaySpeak(phrase, () => announceCurrent(false));
+  } else {
+    todaySpeak(phrase, () => {
+      document.querySelectorAll('.today-item').forEach(el => el.classList.remove('active'));
+      if (meds.length && meds.every(m => isTakenToday(m.name))) {
+        showAllDone(true);                   // 全部服用 → 大对勾 + 表扬
+      } else {
+        toast('稍后会再次提醒您');
+      }
+    });
+  }
+}
+
+/* 全部服完页面 + 语音 */
+function showAllDone(speakText) {
+  document.getElementById('todayList').innerHTML = `
+    <div class="all-done">
+      <div class="big-check">✅</div>
+      <div class="done-text">今天的药都吃完了，真棒！</div>
+    </div>`;
+  if (speakText) todaySpeak('今天的药都吃完了，真棒！');
+}
+
+/* 顺序语音播报：用序号作废旧回调；浏览器无 TTS 或播报异常时
+   通过兜底计时继续流程，避免流程卡死 */
+function todaySpeak(text, onDone) {
+  const seq = ++todaySeq;
+  let finished = false;
+  const finish = () => {
+    if (finished || seq !== todaySeq) return;
+    finished = true;
+    if (onDone) onDone();
+  };
+  if (!('speechSynthesis' in window)) { setTimeout(finish, 400); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN'; u.rate = 0.85;
+  u.onend = finish;
+  u.onerror = finish;
+  speechSynthesis.speak(u);
+  setTimeout(finish, Math.max(1600, text.length * 200));  // 兜底：正常 onend 先触发则忽略
+}
+
+/* 稍后状态的药品补记"已服用"（不打断当前其他卡片的引导流程） */
+function takeSnoozedNow(i) {
+  const m = meds[i];
+  medLogs.push({ med: m.name, dose: m.dose, date: todayStr(), ts: Date.now() });
+  saveLogs();
+  if (unconfirmed.date === todayStr() && unconfirmed.list.includes(m.name)) {
+    unconfirmed.list = unconfirmed.list.filter(n => n !== m.name);
+    saveUnconf();
+  }
+  delete todaySnoozed[m.name];
+  renderTodayCards();
+  // 恢复当前正在引导卡片的跳动高亮
+  const cur = flow.pending[flow.idx];
+  if (cur !== undefined) {
+    const card = document.getElementById('today-card-' + cur);
+    if (card) card.classList.add('active');
+  }
+  toast('已记录服药');
+  speak('好的，已记录');
+  // 若补记后全部服用完成，展示大对勾
+  if (meds.length && meds.every(x => isTakenToday(x.name))) {
+    todaySeq++;
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    showAllDone(true);
+  }
+}
+
+/* 离开今日服药页时停止语音与跳动高亮 */
+function leaveToday() {
+  todaySeq++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  document.querySelectorAll('.today-item').forEach(el => el.classList.remove('active'));
+}
+
+/* ============================================================
+   子女版：老人状态页（本地数据模拟远程查看）
+   ============================================================ */
+function renderStatus() {
+  const today = todayStr();
+  const takenToday = medLogs.filter(l => l.date === today);
+  const takenNames = takenToday.map(l => l.med);
+  const unconfList = (unconfirmed.date === today) ? unconfirmed.list : [];
+
+  // 未确认警示横幅
+  const warnBox = document.getElementById('statusWarn');
+  if (unconfList.length) {
+    warnBox.innerHTML = `<div class="warn-banner">⚠️ 老人未确认服药：${unconfList.map(escapeHtml).join('、')}（已连续两次未确认，请电话提醒）</div>`;
+  } else {
+    warnBox.innerHTML = '';
+  }
+
+  // 今日已服用
+  const takenBox = document.getElementById('takenList');
+  takenBox.innerHTML = takenToday.length
+    ? takenToday.map(l => `<div class="list-item"><div class="info">
+        <div class="title">✅ ${escapeHtml(l.med)}</div>
+        <div class="detail">服药时间：${new Date(l.ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}　｜　剂量：${escapeHtml(l.dose || '')}</div>
+      </div></div>`).join('')
+    : '<div class="empty-tip">今日暂无服药记录。</div>';
+
+  // 今日未服用/未确认
+  const untaken = meds.filter(m => !takenNames.includes(m.name));
+  const untakenBox = document.getElementById('untakenList');
+  untakenBox.innerHTML = untaken.length
+    ? untaken.map(m => {
+        const unconf = unconfList.includes(m.name);
+        return `<div class="list-item"><div class="info">
+          <div class="title">${unconf ? '⚠️' : '❌'} ${escapeHtml(m.name)}</div>
+          <div class="detail">${unconf ? '<span class="status-no">老人未确认服药</span>' : '<span class="status-no">未服用</span>'}　｜　应服时间：${m.times.join('、') || '未设置'}</div>
+        </div></div>`;
+      }).join('')
+    : '<div class="empty-tip">今日药品均已服用 👍</div>';
+
+  // 最近7天依从率（前6天模拟数据，今天用真实记录计算）
+  const weekData = [80, 100, 60, 100, 80, 90];
+  const todayRate = meds.length ? Math.round(takenNames.length / meds.length * 100) : 0;
+  weekData.push(todayRate);
+  const labels = ['6天前', '5天前', '4天前', '3天前', '前天', '昨天', '今天'];
+  document.getElementById('weekChart').innerHTML = weekData.map((v, i) => `
+    <div class="bar-col">
+      <span class="bar-val">${v}%</span>
+      <div class="bar" style="height:${v}%"></div>
+      <span class="bar-label">${labels[i]}</span>
+    </div>`).join('');
+
+  // 下次提醒时间
+  const nextBox = document.getElementById('nextRem');
+  if (!reminders.length) { nextBox.textContent = '未设置提醒。'; return; }
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const sorted = [...reminders].sort((a, b) => toMin(a.time) - toMin(b.time));
+  const later = sorted.find(r => toMin(r.time) > nowMin);
+  nextBox.textContent = later
+    ? `今天 ${later.time}，服用 ${later.medName}`
+    : `明天 ${sorted[0].time}，服用 ${sorted[0].medName}`;
+}
+
+/* ============================================================
+   功能页4：就医清单 + 导出文本
+   ============================================================ */
+function renderChecklistPreview() {
+  const box = document.getElementById('checklistPreview');
+  box.innerHTML = meds.length
+    ? meds.map((m, i) => `<div class="checklist-item">${i + 1}. <strong>${escapeHtml(m.name)}</strong>　${escapeHtml(m.dose)}　${m.times.join('、') || '未设置时间'}${m.cat && m.cat !== '其他' ? `　<span class="cat-tag">${escapeHtml(m.cat)}</span>` : ''}</div>`).join('')
+    : '<div class="empty-tip">暂无药品记录。</div>';
+}
+
+function checklistText() {
+  const dateStr = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+  let txt = `就医用药清单\n生成日期：${dateStr}\n${'='.repeat(30)}\n\n`;
+  meds.forEach((m, i) => {
+    txt += `${i + 1}. ${m.name}\n   剂量：${m.dose}\n   服用时间：${m.times.length ? m.times.join('、') : '未设置'}\n   药品类别：${m.cat || '其他'}\n`;
+    if (m.note) txt += `   备注：${m.note}\n`;
+    txt += '\n';
+  });
+  return txt;
+}
+
+function openChecklistModal() {
+  if (!meds.length) { toast('暂无药品记录'); return; }
+  document.getElementById('checklistDate').textContent =
+    '生成日期：' + new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+  document.getElementById('checklistBody').innerHTML = meds.map((m, i) => `
+    <div class="checklist-item">
+      ${i + 1}. <strong>${escapeHtml(m.name)}</strong>${m.cat && m.cat !== '其他' ? `　<span class="cat-tag">${escapeHtml(m.cat)}</span>` : ''}<br>
+      剂量：${escapeHtml(m.dose)}<br>
+      服用时间：${m.times.length ? m.times.join('、') : '未设置'}${m.note ? '<br>备注：' + escapeHtml(m.note) : ''}
+    </div>`).join('');
+  document.getElementById('checklistMask').classList.add('show');
+}
+
+/* 导出为 txt 文件（Blob 下载） */
+function exportChecklist() {
+  if (!meds.length) { toast('暂无药品记录'); return; }
+  const blob = new Blob(['﻿' + checklistText()], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '就医用药清单.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('清单已导出为文本文件');
+}
+
+/* ============================================================
+   功能页4b：用药提示（知识库 + 搜索问答）
+   ============================================================ */
+const TIPS_LIST = [
+  { icon: '💧', title: '送服用水', text: '服药时请用温开水送服，每次喝水量不少于100毫升，不要用茶水、牛奶或果汁送服。' },
+  { icon: '⏰', title: '按时服药', text: '每天尽量在固定时间服药，保持血液中药物浓度稳定，不要随意提前或延后。' },
+  { icon: '🍚', title: '饭前饭后', text: '标有"饭前"的药应在吃饭前30分钟服用；标有"饭后"的药应在吃饭后30分钟服用。' },
+  { icon: '🚫', title: '禁止饮酒', text: '服用头孢类、甲硝唑等药物期间严禁饮酒，可能引起严重不良反应。' },
+  { icon: '📋', title: '按量服药', text: '严格按照说明书或医嘱的剂量服用，不要擅自加量、减量或停药。' },
+  { icon: '💊', title: '整片吞服', text: '标有"缓释片""控释片""肠溶片"的药片必须整片吞服，不可掰开、嚼碎或碾碎。' },
+  { icon: '🗓️', title: '疗程完整', text: '即使症状好转，也应完成医生规定的整个疗程，特别是抗生素类药物。' },
+  { icon: '📦', title: '储存方式', text: '药品应存放在阴凉干燥处，避免阳光直射；部分药品需冷藏，请查看说明书。' },
+  { icon: '👴', title: '特殊人群', text: '老年人、孕妇、儿童、肝肾功能不全者用药前请咨询医生或药师。' },
+  { icon: '🏥', title: '及时就医', text: '服药后如出现皮疹、呼吸困难、面部肿胀等过敏症状，请立即就医。' }
+];
+
+function renderTips() {
+  const box = document.getElementById('tipsList');
+  box.innerHTML = TIPS_LIST.map(t =>
+    `<div class="list-item" style="cursor:default">
+      <div class="info" style="display:flex;align-items:flex-start;gap:.7rem">
+        <span style="font-size:1.4rem">${t.icon}</span>
+        <div><div class="title" style="margin-bottom:.15rem">${t.title}</div><div class="detail">${t.text}</div></div>
+      </div>
+    </div>`).join('');
+}
+
+/* ============================================================
+   用药问答知识库（40+条）
+   依据：《中国老年人潜在不适当用药判断标准（2017版）》、
+        美国老年医学会 Beers 标准（2023）、药品说明书及临床用药共识
+   格式：{kw:[关键词], title, risk:风险说明, advice:用药建议, src:依据来源}
+   ============================================================ */
+const SRC_GB = '依据：《中国老年人潜在不适当用药判断标准（2017版）》';
+const SRC_BEERS = '依据：美国老年医学会 Beers 标准（2023修订版）';
+const SRC_LABEL = '依据：药品说明书及临床用药共识';
+const SRC_GUIDE = '依据：《中国老年人用药管理专家共识》';
+
+const TIPS_QA = [
+  // —— 药物联用类 ——
+  { kw: ['感冒灵', '布洛芬'], title: '感冒灵与布洛芬联用',
+    risk: '感冒灵颗粒已含对乙酰氨基酚（退烧成分），与布洛芬同服属于重复使用两种退烧药，会显著加重肝肾负担，可能引起急性肝损伤。',
+    advice: '退烧时二选一即可；已服感冒灵者至少间隔4-6小时再考虑布洛芬；肝肾功能不全的老人更应严格避免合用。',
+    src: SRC_LABEL },
+  { kw: ['感冒灵', '感冒'], title: '多种感冒药联用',
+    risk: '市售感冒药（感冒灵、复方氨酚烷胺、泰诺等）大多含有相同成分（对乙酰氨基酚、氯苯那敏），叠加服用会导致药物过量。',
+    advice: '感冒时只选一种复方感冒药，服药前核对说明书成分表，切勿"多吃几种好得快"。',
+    src: SRC_LABEL },
+  { kw: ['阿司匹林', '华法林'], title: '阿司匹林与华法林联用',
+    risk: '两药均有抗凝血作用，合用会显著增加出血风险，尤其是胃肠道出血和脑出血，老年人风险更高。',
+    advice: '如需联用必须在医生严密监测 INR 下进行，不可自行搭配；出现黑便、牙龈出血、皮肤瘀斑应立即就医。',
+    src: SRC_GB },
+  { kw: ['降压药', '布洛芬'], title: '降压药与布洛芬联用',
+    risk: '布洛芬等非甾体抗炎药会引起水钠潴留，减弱降压药效果，导致血压升高；长期合用还增加肾损伤风险。',
+    advice: '高血压患者止痛退烧优先选对乙酰氨基酚；必须用布洛芬时应短期、低剂量，并每日监测血压。',
+    src: SRC_BEERS },
+  { kw: ['二甲双胍', '造影剂'], title: '二甲双胍与造影剂',
+    risk: '含碘造影剂（增强CT、冠脉造影时使用）可能引起造影剂肾病，与二甲双胍合用会增加乳酸酸中毒风险。',
+    advice: '检查前48小时停用二甲双胍，检查后48小时复查肾功能正常方可恢复用药；做增强检查前务必主动告知医生正在服用二甲双胍。',
+    src: SRC_LABEL },
+  { kw: ['他汀', '红霉素'], title: '他汀类与红霉素联用',
+    risk: '红霉素、克拉霉素会抑制他汀代谢，使其血药浓度急剧升高，可能引发横纹肌溶解（肌肉剧痛、酱油色尿），严重可致肾衰竭。',
+    advice: '服用他汀期间如需抗生素，告知医生改用其他类型；用药期间出现肌肉酸痛无力应立即停药就医。',
+    src: SRC_BEERS },
+  { kw: ['地高辛', '利尿剂'], title: '地高辛与利尿剂联用',
+    risk: '呋塞米、氢氯噻嗪等排钾利尿剂可致低钾血症，低钾会显著增强地高辛毒性，诱发严重心律失常。',
+    advice: '合用期间定期监测血钾和心电图；医生通常会加用补钾药或换用保钾利尿剂；出现恶心、视物发黄、心慌要及时就医。',
+    src: SRC_GB },
+  { kw: ['头孢', '酒'], title: '头孢类与饮酒',
+    risk: '服用头孢类抗生素（头孢呋辛、头孢哌酮等）期间饮酒会发生双硫仑样反应：面部潮红、心悸、呕吐、血压下降，严重可危及生命。',
+    advice: '服用头孢期间及停药后至少7天内严禁饮酒，也要避免含酒精的药物（藿香正气水）和食物。',
+    src: SRC_LABEL },
+  { kw: ['甲硝唑', '酒'], title: '甲硝唑与饮酒',
+    risk: '甲硝唑、替硝唑与酒精同服同样会引起双硫仑样反应。',
+    advice: '用药期间及停药后3天内严禁饮酒。',
+    src: SRC_LABEL },
+  { kw: ['牛奶', '药'], title: '牛奶送服药物',
+    risk: '牛奶中的钙、镁离子会与四环素类、喹诺酮类抗生素及左甲状腺素等结合成不溶性物质，大幅降低药效。',
+    advice: '一律用温开水送药；服上述药物前后1-2小时内不喝牛奶、不吃钙片。',
+    src: SRC_LABEL },
+  { kw: ['茶', '药'], title: '茶水送服药物',
+    risk: '茶叶中的鞣酸会与铁剂、部分抗生素结合降低药效；咖啡因会增强中枢兴奋类药物的副作用，拮抗安眠药效果。',
+    advice: '服药只用温开水；服药与喝茶间隔2小时以上。',
+    src: SRC_LABEL },
+  { kw: ['西柚', '柚子'], title: '西柚（柚子）与药物',
+    risk: '西柚汁会抑制肝脏代谢酶，使他汀类、部分降压药（硝苯地平、非洛地平）血药浓度成倍升高，相当于过量服药。',
+    advice: '服用他汀类、地平类降压药期间避免吃西柚/西柚汁；普通柑橘类水果影响不大。',
+    src: SRC_LABEL },
+  { kw: ['中药', '西药'], title: '中药与西药联用',
+    risk: '部分中药会影响西药代谢：如银杏、丹参、人参可增强华法林等抗凝药作用导致出血；含甘草制剂可致低钾。',
+    advice: '中西药联用前咨询医生或药师，间隔至少1小时服用；就诊时主动告知正在服用的所有中药。',
+    src: SRC_GUIDE },
+  { kw: ['保健品', '药'], title: '保健品与药品',
+    risk: '保健品不能替代药品；部分保健品（如辅酶Q10、鱼油、纳豆激酶）有抗凝作用，与华法林、阿司匹林合用会增加出血风险。',
+    advice: '不要擅自用保健品替代处方药；服用抗凝药的老人加用任何保健品前需咨询医生。',
+    src: SRC_GUIDE },
+
+  // —— 服药方法类 ——
+  { kw: ['漏服', '忘记吃', '忘了吃'], title: '忘记服药怎么办',
+    risk: '漏服后随意"补服双倍剂量"会导致血药浓度过高，尤其降糖药可诱发低血糖昏迷，抗凝药可致出血。',
+    advice: '想起时若离下次服药时间还早，可立即补服；若已接近下次服药时间，跳过本次，下次按正常剂量服用，切勿加倍。',
+    src: SRC_GUIDE },
+  { kw: ['缓释片', '控释片', '掰开', '嚼碎'], title: '缓释/控释片能否掰开',
+    risk: '缓释片、控释片、肠溶片有特殊结构控制药物缓慢释放，掰开或嚼碎会使药物一次性大量释放，可能引发药物中毒。',
+    advice: '这类药片必须整片吞服；吞咽困难的老人请医生更换为普通剂型或液体剂型。',
+    src: SRC_LABEL },
+  { kw: ['空腹'], title: '空腹服药',
+    risk: '"空腹"指餐前1小时或餐后2小时。该空腹的药随餐吃会降低吸收（如左甲状腺素）；该随餐的药空腹吃会刺激胃肠（如二甲双胍）。',
+    advice: '仔细阅读说明书"用法用量"项，分清饭前、饭后、空腹、睡前，必要时在药盒上标注。',
+    src: SRC_LABEL },
+  { kw: ['饭前', '饭后'], title: '饭前饭后服药',
+    risk: '服药时间错误会影响疗效或增加胃肠刺激。如奥美拉唑需饭前半小时，布洛芬需饭后。',
+    advice: '胃刺激性药物（止痛药、激素）饭后服；胃药、部分降糖药饭前服；拿不准时咨询药师。',
+    src: SRC_LABEL },
+  { kw: ['干吞', '喝水', '不喝水'], title: '服药喝水量',
+    risk: '干吞药片或少喝水，药片易黏附在食道引起黏膜损伤甚至溃疡；退烧药、磺胺类喝水不足还影响代谢排泄。',
+    advice: '每次服药喝水至少100毫升（约半杯），服后不要立即躺下，保持坐姿或站立几分钟。',
+    src: SRC_LABEL },
+
+  // —— 长期用药管理类 ——
+  { kw: ['血压正常', '停降压', '降压药用停'], title: '血压正常后能否停降压药',
+    risk: '血压正常是药物控制的结果，擅自停药后血压会反弹，甚至超过原来水平，大幅增加脑卒中、心梗风险。',
+    advice: '降压药需要长期规律服用；即使血压平稳也只能在医生指导下调整剂量，绝不能自行停药。',
+    src: SRC_GUIDE },
+  { kw: ['血糖正常', '停降糖'], title: '血糖正常后能否停降糖药',
+    risk: '与降压药同理，血糖正常是药物作用的结果，自行停药会导致血糖反弹，加速并发症发生。',
+    advice: '定期复查血糖和糖化血红蛋白，由医生决定是否调整方案，不自行停药或减量。',
+    src: SRC_GUIDE },
+  { kw: ['他汀', '长期'], title: '他汀类能否长期服用',
+    risk: '他汀需长期服用才能稳定斑块、预防心梗脑梗；但需警惕肌痛（横纹肌溶解）和肝酶升高两个副作用。',
+    advice: '每3-6个月复查肝功能和肌酸激酶；出现不明原因肌肉酸痛及时就医；不要因担心副作用自行停药。',
+    src: SRC_BEERS },
+  { kw: ['阿司匹林', '预防', '随便吃'], title: '能否自行服用阿司匹林预防血栓',
+    risk: '阿司匹林有出血风险，没有心血管疾病风险的老人自行服用弊大于利，可能引起胃出血。',
+    advice: '是否服用阿司匹林必须由医生评估心血管风险后决定，不可道听途说自行服用。',
+    src: SRC_BEERS },
+  { kw: ['抗生素', '吃几天', '疗程'], title: '抗生素要吃几天',
+    risk: '症状好转就停药，体内细菌未被彻底清除，容易复发并产生耐药性，以后同种药可能失效。',
+    advice: '严格按医嘱完成整个疗程；也不要把上次剩的抗生素留着下次自行服用。',
+    src: SRC_LABEL },
+  { kw: ['安眠药', '失眠', '长期'], title: '安眠药能否长期服用',
+    risk: '苯二氮卓类安眠药（艾司唑仑、地西泮等）老年人长期使用会导致依赖、记忆力下降，并显著增加夜间跌倒骨折风险。',
+    advice: '安眠药尽量短期、小剂量使用；起夜时先坐30秒再下床；长期失眠应就医查明原因，配合非药物疗法。',
+    src: SRC_BEERS },
+  { kw: ['止痛药', '长期'], title: '止痛药能否长期服用',
+    risk: '布洛芬、双氯芬酸等止痛药老年人长期服用易引起胃出血、肾功能损伤和血压升高。',
+    advice: '慢性疼痛应就医找病因，止痛药短期按需使用；长期疼痛管理请疼痛科或医生制定方案。',
+    src: SRC_BEERS },
+  { kw: ['奥美拉唑', '胃药', '长期'], title: '奥美拉唑能否长期服用',
+    risk: '长期服用质子泵抑制剂（奥美拉唑等）会增加骨折、低镁血症、肠道感染和维生素B12缺乏风险。',
+    advice: '按医嘱疗程服用，症状控制后在医生指导下逐渐减量，不要把胃药当"保健品"长期吃。',
+    src: SRC_BEERS },
+  { kw: ['利尿剂', '晚上'], title: '利尿剂的服用时间',
+    risk: '利尿剂（呋塞米、氢氯噻嗪）晚上服用会导致夜尿频繁，增加老人夜间起床跌倒风险，也影响睡眠。',
+    advice: '利尿剂安排在早晨或下午早些时候服用；服药期间注意补钾并监测电解质。',
+    src: SRC_GUIDE },
+  { kw: ['跌倒', '头晕', '起身'], title: '服药后头晕与跌倒预防',
+    risk: '降压药、安眠药、抗过敏药等都可能引起头晕、体位性低血压，是老人跌倒骨折的常见诱因。',
+    advice: '起床、起立动作放慢：先坐30秒、站30秒再走；夜间起床开灯；如频繁头晕应就医评估用药方案。',
+    src: SRC_BEERS },
+
+  // —— 特殊药品与储存类 ——
+  { kw: ['胰岛素', '保存'], title: '胰岛素的保存',
+    risk: '胰岛素冷冻后会失效，高温（超过25℃）也会降解；失效的胰岛素注射后血糖控制不佳且不易察觉。',
+    advice: '未开封的胰岛素放冰箱冷藏（2-8℃，不要贴壁冷冻）；正在使用的可室温（<25℃）保存4周；避免阳光直晒。',
+    src: SRC_LABEL },
+  { kw: ['硝酸甘油', '含服'], title: '硝酸甘油的使用与保存',
+    risk: '硝酸甘油见光受热易失效；吞服无效，必须舌下含服。过期失效的硝酸甘油在急救时可能贻误抢救。',
+    advice: '心绞痛发作时坐下舌下含服1片，5分钟不缓解再含1片并立即拨打120；药片存于原装棕色瓶，开封后3-6个月更换。',
+    src: SRC_LABEL },
+  { kw: ['华法林', '绿叶菜', '饮食'], title: '服华法林期间的饮食',
+    risk: '绿叶蔬菜（菠菜、西兰花、芥蓝）富含维生素K，大量食用会减弱华法林抗凝效果；摄入量忽多忽少会造成INR波动。',
+    advice: '保持绿叶菜摄入量稳定即可，不必完全禁食；定期监测INR，由医生调整剂量。',
+    src: SRC_LABEL },
+  { kw: ['过期', '有效期'], title: '过期药品的处理',
+    risk: '过期药品药效下降甚至分解出有害物质，服用过期药等于没治还添风险。',
+    advice: '每3个月整理一次药箱，过期药密封后丢入有害垃圾箱或送至药店回收点，不要随意丢弃。',
+    src: SRC_LABEL },
+  { kw: ['冰箱', '储存', '存放'], title: '药品的存放',
+    risk: '并非所有药都适合放冰箱；潮湿、高温、阳光都会使药品变质。厨房、浴室、窗台是最差的存放位置。',
+    advice: '药品放阴凉干燥处（避光、<25℃）；仅说明书注明"冷藏"的才放冰箱；原包装保留说明书；放在儿童拿不到的地方。',
+    src: SRC_LABEL },
+  { kw: ['眼药水'], title: '眼药水的使用',
+    risk: '开封后的眼药水超过4周易滋生细菌；滴眼时瓶口接触眼睛会造成污染，引发眼部感染。',
+    advice: '滴眼前洗手，瓶口不接触睫毛和眼球；开封超过4周的眼药水弃用；两种眼药水间隔至少5分钟。',
+    src: SRC_LABEL },
+  { kw: ['膏药', '外用'], title: '膏药和外用止痛药',
+    risk: '长期大面积使用含双氯芬酸等成分的膏药，药物同样会吸收入血，与口服止痛药叠加增加副作用。',
+    advice: '膏药按说明书贴敷时长使用，皮肤破损处禁用；同时使用口服和外用止痛药需告知医生。',
+    src: SRC_LABEL },
+  { kw: ['钙片', '钙剂'], title: '钙片的服用注意',
+    risk: '钙片与左甲状腺素、四环素类、喹诺酮类抗生素同服会相互影响吸收；过量补钙可能增加便秘和结石风险。',
+    advice: '钙片与上述药物间隔2-4小时服用；随餐或睡前服吸收较好；配合维生素D并适度晒太阳。',
+    src: SRC_LABEL },
+  { kw: ['维生素'], title: '维生素补充剂',
+    risk: '维生素并非多多益善：维生素K会拮抗华法林；长期过量维生素A、D会蓄积中毒。',
+    advice: '均衡饮食优先；服用华法林的老人避免含维生素K的补充剂；补充前咨询医生或药师。',
+    src: SRC_LABEL },
+  { kw: ['铁剂'], title: '铁剂的服用',
+    risk: '铁剂与茶、咖啡、牛奶同服会显著降低吸收；与左甲状腺素同服会影响甲状腺素效果。',
+    advice: '铁剂用温开水送服，可与维生素C（如橙汁）同服促进吸收；与茶奶间隔2小时；服后大便发黑属正常现象。',
+    src: SRC_LABEL },
+  { kw: ['便秘'], title: '老人便秘用药',
+    risk: '长期依赖刺激性泻药（番泻叶、大黄类）会导致肠道功能退化和电解质紊乱。',
+    advice: '首选生活方式调整（饮水、膳食纤维、活动）和渗透性泻药（乳果糖）；刺激性泻药只短期偶尔使用。',
+    src: SRC_GUIDE },
+
+  // —— 原则与其他 ——
+  { kw: ['五种', '多种药', '很多药', '一堆药'], title: '同时吃很多种药',
+    risk: '老年人同时服用5种以上药物称为"多重用药"，药物相互作用和不良反应风险成倍增加，是老人用药安全最大的隐患。',
+    advice: '每半年携带全部药品（包括保健品）请医生或药师做一次用药重整，能精简的精简，必要时使用本应用的"用药检查"功能自查。',
+    src: SRC_BEERS },
+  { kw: ['复查', '监测', '检查指标'], title: '长期服药需要复查什么',
+    risk: '长期服药不复查，无法及时发现肝肾功能损伤、电解质紊乱等隐患。',
+    advice: '常规建议：降压药→定期测血压；降糖药→血糖和糖化血红蛋白；他汀→肝功能和肌酸激酶；华法林→INR；利尿剂→电解质。具体遵医嘱。',
+    src: SRC_GUIDE },
+  { kw: ['开车'], title: '服药后能否开车',
+    risk: '感冒药（含氯苯那敏）、安眠药、部分止痛药和镇静类药物会引起嗜睡、反应迟钝，药后驾驶危险性不亚于酒驾。',
+    advice: '服用上述药物当天不开车、不骑车；看说明书"不良反应"中是否有嗜睡提示。',
+    src: SRC_LABEL },
+  { kw: ['代购', '国外药', '网购药'], title: '网购/代购药品',
+    risk: '网购、代购药品无法保证真伪和储运条件，且外文说明书难以读懂剂量和禁忌，风险极高。',
+    advice: '药品请到正规医院和药店购买；同样的成分认准"国药准字"；不轻信朋友圈、电视购物的"神药"。',
+    src: SRC_GUIDE },
+  { kw: ['保健品代替', '替代药'], title: '保健品能否代替药品',
+    risk: '保健品没有治疗作用，用保健品替代降压药、降糖药等处方药会延误病情，造成严重后果。',
+    advice: '保健品最多作为营养补充，任何"根治""停药"宣传都是虚假广告；调整用药必须经医生同意。',
+    src: SRC_GUIDE }
+];
+
+function searchTips() {
+  const q = document.getElementById('tipSearch').value.trim();
+  const panel = document.getElementById('tipAnswerPanel');
+  const box = document.getElementById('tipAnswer');
+  if (!q) { toast('请输入您想咨询的问题'); return; }
+
+  let html = '';
+
+  // 1. 收集问题中命中的所有相互作用规则（可能多条）
+  const ruleHits = INTERACTION_RULES.filter(r => q.includes(r.drug1) && q.includes(r.drug2));
+  if (ruleHits.length) {
+    html += ruleHits.map(r =>
+      `<div class="risk-card lv-${r.level}"><span class="level-tag">${LEVEL_TEXT[r.level]}</span>⚠️ ${r.drug1} + ${r.drug2}：${r.risk}</div>`).join('');
+  }
+
+  // 2. 知识库多关键词打分，取所有命中条目（最多3条）组合输出
+  const scored = TIPS_QA
+    .map(item => {
+      let s = 0;
+      item.kw.forEach(kw => { if (q.includes(kw)) s += kw.length; });
+      return { item, s };
+    })
+    .filter(x => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 3);
+
+  if (scored.length) {
+    html += scored.map(({ item }) => `
+      <div class="qa-block">
+        <div class="qa-title">📌 ${item.title}</div>
+        <div class="qa-risk">⚠️ 风险说明：${item.risk}</div>
+        <div class="qa-advice">✅ 用药建议：${item.advice}</div>
+        <div class="qa-src">${item.src}</div>
+      </div>`).join('');
+  }
+
+  // 3. 都没命中时的通用回答
+  if (!html) {
+    html = `<div class="qa-block">
+      <div class="qa-title">📌 关于"${escapeHtml(q)}"</div>
+      <div class="qa-advice">✅ 知识库暂未收录该问题的具体条目，通用建议如下：<br><br>
+        • 仔细阅读药品说明书中的"药物相互作用""注意事项""禁忌"部分<br>
+        • 就诊或配药时告知医生、药师您正在服用的<b>所有</b>药物（含中药、保健品）<br>
+        • 不要自行增减剂量、改变服药时间或停药<br>
+        • 服药后出现皮疹、呼吸困难、面部肿胀等不适，立即停药就医<br>
+        • 也可以使用本应用的"用药检查"功能，排查已录入药品之间的相互作用</div>
+      <div class="qa-src">本知识库依据《中国老年人潜在不适当用药判断标准（2017版）》、美国老年医学会 Beers 标准（2023）及药品说明书编写，仅供参考，不能替代医生和药师的专业意见。</div>
+    </div>`;
+  } else {
+    html += `<div class="qa-src" style="text-align:center;margin-top:.4rem">以上内容依据权威用药指南整理，仅供参考，具体用药请遵医嘱。</div>`;
+  }
+
+  box.innerHTML = html;
+  panel.style.display = '';
+  panel.scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ============================================================
+   常用药品数据 + 快选/联想
+   ============================================================ */
+const COMMON_MEDS = [
+  { name: '阿司匹林', dose: '1片', times: ['早'], note: '饭后服用，保护心血管', cat: '慢病用药', medCat: '抗凝药' },
+  { name: '阿托伐他汀钙片', dose: '1片', times: ['晚'], note: '睡前服用', cat: '慢病用药', medCat: '他汀类' },
+  { name: '氨氯地平片', dose: '1片', times: ['早'], note: '控制高血压', cat: '慢病用药', medCat: '降压药' },
+  { name: '缬沙坦胶囊', dose: '1粒', times: ['早'], note: '控制高血压', cat: '慢病用药', medCat: '降压药' },
+  { name: '二甲双胍片', dose: '1片', times: ['中'], note: '饭后服用，控制血糖', cat: '慢病用药', medCat: '降糖药' },
+  { name: '格列美脲片', dose: '1片', times: ['早'], note: '早餐前服用', cat: '慢病用药', medCat: '降糖药' },
+  { name: '华法林钠片', dose: '1片', times: ['晚'], note: '抗凝药，需定期监测凝血', cat: '慢病用药', medCat: '抗凝药' },
+  { name: '地高辛片', dose: '半片', times: ['早'], note: '强心药，需监测心率', cat: '慢病用药', medCat: '其他' },
+  { name: '美托洛尔缓释片', dose: '1片', times: ['早'], note: '控制心率血压', cat: '慢病用药', medCat: '降压药' },
+  { name: '单硝酸异山梨酯片', dose: '1片', times: ['早','晚'], note: '扩张血管，缓解心绞痛', cat: '慢病用药', medCat: '其他' },
+  { name: '艾司唑仑片', dose: '1片', times: ['睡前'], note: '助眠，避免长期使用', cat: '慢病用药', medCat: '镇静催眠药' },
+  { name: '呋塞米片', dose: '1片', times: ['早'], note: '利尿消肿，注意补钾', cat: '慢病用药', medCat: '利尿剂' },
+  { name: '对乙酰氨基酚片', dose: '1片', times: [], note: '体温超过38.5℃时服用', cat: '感冒发烧', medCat: '其他' },
+  { name: '布洛芬缓释胶囊', dose: '1粒', times: [], note: '退热止痛', cat: '感冒发烧', medCat: '其他' },
+  { name: '复方氨酚烷胺胶囊', dose: '1粒', times: ['早','中'], note: '感冒药，不可与退烧药同服', cat: '感冒发烧', medCat: '其他' },
+  { name: '感冒清热颗粒', dose: '1袋', times: ['早','中','晚'], note: '热水冲服', cat: '感冒发烧', medCat: '其他' },
+  { name: '连花清瘟胶囊', dose: '4粒', times: ['早','中','晚'], note: '饭后服用', cat: '感冒发烧', medCat: '其他' },
+  { name: '川贝枇杷膏', dose: '1勺', times: ['早','中','晚'], note: '止咳润肺', cat: '感冒发烧', medCat: '其他' },
+  { name: '奥美拉唑肠溶胶囊', dose: '1粒', times: ['早'], note: '饭前半小时服用', cat: '消化肠胃', medCat: '其他' },
+  { name: '多潘立酮片', dose: '1片', times: ['中','晚'], note: '饭前15-30分钟服用', cat: '消化肠胃', medCat: '其他' },
+  { name: '乳果糖口服溶液', dose: '15ml', times: ['早'], note: '治疗便秘', cat: '消化肠胃', medCat: '其他' },
+  { name: '蒙脱石散', dose: '1袋', times: [], note: '腹泻时服用，需空腹', cat: '消化肠胃', medCat: '其他' },
+  { name: '碳酸钙D3片', dose: '1片', times: ['晚'], note: '睡前服用，补钙', cat: '骨骼关节', medCat: '其他' },
+  { name: '骨化三醇软胶囊', dose: '1粒', times: ['早'], note: '促进钙吸收', cat: '骨骼关节', medCat: '其他' },
+  { name: '氨基葡萄糖胶囊', dose: '1粒', times: ['早','中','晚'], note: '保护关节软骨', cat: '骨骼关节', medCat: '其他' },
+  { name: '双氯芬酸钠缓释片', dose: '1片', times: ['晚'], note: '止痛药，饭后服用', cat: '骨骼关节', medCat: '其他' }
+];
+
+function initQuickPick() {
+  const sel = document.getElementById('quickPick');
+  sel.innerHTML = '<option value="">— 从常用药品中直接选择 —</option>';
+  const cats = {};
+  COMMON_MEDS.forEach(m => { (cats[m.cat] = cats[m.cat] || []).push(m); });
+  Object.keys(cats).forEach(cat => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = '▸ ' + cat;
+    cats[cat].forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.name;
+      opt.textContent = m.name;
+      optgroup.appendChild(opt);
+    });
+    sel.appendChild(optgroup);
+  });
+
+  sel.addEventListener('change', () => {
+    const m = COMMON_MEDS.find(x => x.name === sel.value);
+    if (!m) return;
+    fillPreset(m);
+    toast(`已自动填写「${m.name}」：${m.dose}，${m.times.join('、') || '无固定时间'}`);
+  });
+}
+
+function fillPreset(m) {
+  document.getElementById('txtName').value = m.name;
+  document.getElementById('txtDose').value = m.dose;
+  document.getElementById('fNote').value = m.note || '';
+  document.getElementById('fCat').value = m.medCat || '其他';
+  document.querySelectorAll('input[name="fTime"]').forEach(cb => cb.checked = m.times.includes(cb.value));
+  hideSuggest();
+}
+
+/* 实时搜索联想 */
+const nameInput = document.getElementById('txtName');
+const suggestList = document.getElementById('suggestList');
+
+nameInput.addEventListener('input', () => {
+  const kw = nameInput.value.trim();
+  if (!kw) { hideSuggest(); return; }
+  const hits = COMMON_MEDS.filter(m => m.name.includes(kw)).slice(0, 8);
+  if (!hits.length) { hideSuggest(); return; }
+  suggestList.innerHTML = hits.map((m, i) =>
+    `<div class="suggest-item" data-idx="${COMMON_MEDS.indexOf(m)}">
+      <span>${escapeHtml(m.name)}</span><span class="cat">${m.cat}</span>
+    </div>`).join('');
+  suggestList.classList.add('show');
+});
+
+nameInput.addEventListener('blur', () => {
+  setTimeout(() => hideSuggest(), 200);
+});
+
+function pickSuggest(e) {
+  const item = e.target.closest('.suggest-item');
+  if (!item) return;
+  const m = COMMON_MEDS[Number(item.dataset.idx)];
+  if (m) fillPreset(m);
+}
+suggestList.addEventListener('mousedown', pickSuggest);
+suggestList.addEventListener('click', pickSuggest);
+
+function hideSuggest() { suggestList.classList.remove('show'); suggestList.innerHTML = ''; }
+
+/* ============================================================
+   功能页6：设置
+   ============================================================ */
+function renderSettings() {
+  document.getElementById('roleNow').innerHTML =
+    `当前角色：<strong>${role === 'elderly' ? '👴 长辈版' : '👨‍👩‍👧 子女版'}</strong>　｜　已录入药品 ${meds.length} 种　｜　提醒 ${reminders.length} 条`;
+}
+
+function clearAll() {
+  if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) return;
+  if (!confirm('再次确认：将删除全部药品、提醒和服药记录。')) return;
+  meds = []; reminders = []; medLogs = []; unconfirmed = { date: '', list: [] };
+  saveMeds(); saveRems(); saveLogs(); saveUnconf();
+  toast('数据已清空');
+  goHome();
+}
+
+/* ============================================================
+   弹窗通用关闭
+   ============================================================ */
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+document.querySelectorAll('.modal-mask').forEach(mask => {
+  // 提醒弹窗不允许点遮罩关闭，必须做出选择（闭环）
+  if (mask.id === 'remindMask') return;
+  mask.addEventListener('click', function (e) { if (e.target === this) closeModal(this.id); });
+});
+
+/* ============================================================
+   预置演示数据：仅当本地从未存过药品时写入一次
+   含相克组合：阿司匹林+华法林（高）、氨氯地平(降压药)+布洛芬（中）
+   ============================================================ */
+function seedDemoData() {
+  if (localStorage.getItem(KEY.meds) !== null) return;  // 有过数据（含清空后的[]）不再预置
+  const base = Date.now();
+  meds = [
+    { id: base + 1, name: '阿司匹林', dose: '100mg', times: ['早'], note: '饭后服用', cat: '抗凝药', image: '' },
+    { id: base + 2, name: '华法林', dose: '3mg', times: ['晚'], note: '需定期监测凝血', cat: '抗凝药', image: '' },
+    { id: base + 3, name: '氨氯地平', dose: '5mg', times: ['早'], note: '控制高血压', cat: '降压药', image: '' },
+    { id: base + 4, name: '布洛芬', dose: '200mg', times: ['中'], note: '退热止痛', cat: '其他', image: '' },
+    { id: base + 5, name: '二甲双胍', dose: '500mg', times: ['中', '晚'], note: '饭后服用，控制血糖', cat: '降糖药', image: '' }
+  ];
+  reminders = [
+    { id: base + 11, medName: '阿司匹林', dose: '100mg', time: '08:00', repeat: 'daily', lastFired: '' },
+    { id: base + 12, medName: '华法林', dose: '3mg', time: '20:00', repeat: 'daily', lastFired: '' },
+    { id: base + 13, medName: '氨氯地平', dose: '5mg', time: '08:00', repeat: 'daily', lastFired: '' },
+    { id: base + 14, medName: '布洛芬', dose: '200mg', time: '12:00', repeat: 'daily', lastFired: '' },
+    { id: base + 15, medName: '二甲双胍', dose: '500mg', time: '18:00', repeat: 'daily', lastFired: '' }
+  ];
+  saveMeds();
+  saveRems();
+}
+
+/* ============================================================
+   一键演示完整流程（setTimeout 链式，每步 1.5 秒，可随时停止）
+   配有一个放大的引导鼠标：飞到目标按钮 → 点击动作 → 执行功能
+   ============================================================ */
+let demoTimers = [];
+let demoRunning = false;
+const DEMO_STEP = 1500;
+
+function setDemoStep(text) {
+  document.getElementById('demoText').textContent = text;
+}
+
+/* —— 引导鼠标：移动到指定元素（选择器），可选"点击"动作 —— */
+function cursorTo(selector) {
+  const el = document.querySelector(selector);
+  const cur = document.getElementById('demoCursor');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  cur.style.left = (r.left + r.width / 2 - 15) + 'px';
+  cur.style.top = (r.top + r.height / 2 - 5) + 'px';
+}
+function cursorTap(selector, action, delay) {
+  cursorTo(selector);
+  // 鼠标飞过去约 0.55 秒后做点击动作
+  demoTimers.push(setTimeout(() => {
+    if (!demoRunning) return;
+    document.getElementById('demoCursor').classList.add('tapping');
+    setTimeout(() => document.getElementById('demoCursor').classList.remove('tapping'), 450);
+    if (action) action();
+  }, delay || 550));
+}
+
+/* 用户点"开始体验"：先结束演示态，再进角色选择页 */
+function beginExperience() {
+  stopDemo();
+  go('view-role');
+}
+
+function startDemo() {
+  if (demoRunning) return;
+  seedDemoData();                          // 确保有演示数据
+  role = 'child';                          // 演示用子女版（功能最全）
+  localStorage.setItem(KEY.role, role);
+  applyRoleTheme();
+  renderHomeCards();
+
+  demoRunning = true;
+  demoTimers = [];
+  document.getElementById('demoBar').classList.add('show');
+  document.getElementById('demoCursor').classList.add('show');
+
+  const later = (fn, delay) => {
+    demoTimers.push(setTimeout(() => { if (demoRunning) fn(); }, delay));
+  };
+
+  // 步骤1（t=0）：药品列表，鼠标落在第一张预置药卡上
+  later(() => {
+    setDemoStep('正在演示：药品列表（已预置 5 种老人常用药）');
+    go('view-meds');
+    cursorTo('#medList .list-item');
+  }, 0);
+
+  // 步骤2（t=1.5）：飞到"开始检查"按钮并点击，展示风险警示
+  later(() => {
+    setDemoStep('正在演示：用药检查（自动比对 100+ 条规则）');
+    go('view-check');
+    cursorTap('#view-check .btn-primary', runCheck);
+  }, DEMO_STEP);
+
+  // 步骤3（t=3）：飞到"模拟提醒"并点击，弹出提醒框
+  later(() => {
+    setDemoStep('正在演示：模拟服药提醒');
+    go('view-remind');
+    cursorTap('#view-remind .btn-green', simulateRemind);
+  }, DEMO_STEP * 2);
+
+  // 步骤4（t=4.5）：鼠标移进弹窗点"已服用"，自动确认记录
+  later(() => {
+    setDemoStep('正在演示：点击"已服用"，确认记录写入本地');
+    cursorTap('#remindMask .btn-green', confirmTaken);
+  }, DEMO_STEP * 3);
+
+  // 步骤5（t=6）：飞到"生成清单"并点击，全屏展示就医清单
+  later(() => {
+    setDemoStep('正在演示：一键生成就医清单');
+    go('view-checklist');
+    cursorTap('#view-checklist .btn-blue', openChecklistModal);
+  }, DEMO_STEP * 4);
+
+  // 步骤6（t=7.5）：在清单弹窗点"关闭清单"
+  later(() => {
+    cursorTap('#checklistMask .btn-gray', () => closeModal('checklistMask'));
+  }, DEMO_STEP * 5);
+
+  // 步骤7（t=9）：演示完成 → 回到最开始的说明页，大鼠标停在"开始体验"上
+  later(() => {
+    setDemoStep('✅ 演示完成！请点击"开始体验"按钮，亲自试用');
+    // 回到初始状态：清掉演示用角色，让用户自己选身份
+    role = '';
+    localStorage.removeItem(KEY.role);
+    applyRoleTheme();
+    go('view-intro');
+    cursorTo('.btn-start');
+    toast('🎉 演示完成，请点击"开始体验"');
+    speak('演示完成，请点击开始体验，亲自试用吧');
+    // 状态栏和鼠标保留，等用户点"开始体验"或"停止演示"
+  }, DEMO_STEP * 6);
+}
+
+function stopDemo() {
+  demoRunning = false;
+  demoTimers.forEach(t => clearTimeout(t));
+  demoTimers = [];
+  document.getElementById('demoBar').classList.remove('show');
+  document.getElementById('demoCursor').classList.remove('show');
+  // 关闭演示过程中可能打开的弹窗、停止语音
+  ['remindMask', 'checklistMask', 'alertMask', 'medFormMask'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.classList.contains('show')) el.classList.remove('show');
+  });
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+/* ============================================================
+   初始化：预置演示数据 → 每次打开先进入说明页
+   ============================================================ */
+seedDemoData();
+applyRoleTheme();
+initQuickPick();
+if (role) renderHomeCards();
+go('view-intro');
+</script>
+</body>
+</html>
